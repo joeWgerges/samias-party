@@ -26,7 +26,7 @@ const CAPTAIN_GRACE_MS = 30_000;
 const KEEP_MS = 12 * 60 * 60_000;
 
 export const GAMES = {
-  race: { title: 'Reindeer Race', min: 2 },
+  race: { title: "Kimo's Race", min: 2 },
   snow: { title: 'Snowball Fight', min: 2 },
   slice: { title: 'Present Slice', min: 2 },
   flick: { title: 'Snowball Flick', min: 2 },
@@ -387,7 +387,7 @@ export class Party {
     this.checkWaiting();
   }
 
-  // ---- Reindeer Race ----
+  // ---- Kimo's Race ----
 
   startRace() {
     const runners = new Map(this.online().map((p) => [p.id, { steps: 0, budget: 10, budgetAt: 0, finishedAt: 0, flinches: 0, flinchedAt: 0 }]));

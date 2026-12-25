@@ -32,7 +32,7 @@ export function roomFromLocation() {
 
 export const RULES = {
   race: {
-    title: 'Reindeer Race', icon: 'deer', blurb: 'Tap your hooves. Freeze when Santa looks.',
+    title: "Kimo's Race", icon: 'deer', blurb: 'Tap your hooves. Freeze when Santa looks.',
     steps: ['Tap left, right, left, right with both thumbs.', 'When Santa looks up, freeze. Tap and you slide back.', 'First across the line takes 500 points.'],
   },
   snow: {

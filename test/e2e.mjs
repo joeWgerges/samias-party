@@ -66,8 +66,8 @@ const lead = (name) => captain.page.getByRole('button', { name }).click();
 const all = (fn) => Promise.all(phones.map(fn));
 
 if (PART === 'race') {
-await lead(/Reindeer Race/);
-await tv.getByRole('heading', { name: 'Reindeer Race' }).waitFor();
+await lead(/Kimo's Race/);
+await tv.getByRole('heading', { name: "Kimo's Race" }).waitFor();
 await shot(tv, '06-tv-intro');
 await lead('Start');
 await tv.waitForTimeout(600);
