@@ -1,0 +1,121 @@
+import { html, render, useState } from '/vendor/preact.js';
+import { dressPage } from '/knit.js';
+import { BRAND_TITLE, BRAND_SLOGAN, RULES, Knit, apiUrl, normalizeRoom } from '/shared.js';
+
+dressPage();
+
+const GAME_LIST = Object.entries(RULES);
+
+function Home() {
+  const [code, setCode] = useState('');
+  const [joining, setJoining] = useState(false);
+  const [hosting, setHosting] = useState(false);
+  const [error, setError] = useState('');
+
+  async function hostParty() {
+    if (hosting) return;
+    setError('');
+    setHosting(true);
+    try {
+      const res = await fetch(apiUrl('/api/rooms'), { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.code) throw new Error(data.error || 'Could not start a party right now.');
+      try { sessionStorage.setItem(`samia-host:${data.code}`, data.hostKey); } catch { /* private window */ }
+      location.href = `/host/${data.code}`;
+    } catch (err) {
+      setError(err.message || 'Could not connect to the game server.');
+      setHosting(false);
+    }
+  }
+
+  async function joinParty(e) {
+    e.preventDefault();
+    const clean = normalizeRoom(code);
+    if (clean.length !== 4) return setError('Type the 4-letter room code shown on the TV.');
+    setError('');
+    setJoining(true);
+    try {
+      const res = await fetch(apiUrl(`/api/rooms/${clean}`));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.exists) throw new Error(data.error || 'Room not found. Check the 4-letter code on the TV.');
+      location.href = `/join/${clean}`;
+    } catch (err) {
+      setError(err.message || 'Could not find that room.');
+      setJoining(false);
+    }
+  }
+
+  return html`<div class="home-shell">
+    <div class="home-band" aria-hidden="true"></div>
+    <main class="home">
+      <header class="home-hero">
+        <div class="home-icons" aria-hidden="true">
+          <${Knit} name="tree" color="#F7ECD6" />
+          <${Knit} name="star" color="#E8B23A" />
+          <${Knit} name="deer" color="#F7ECD6" />
+        </div>
+        <h1>${BRAND_TITLE}</h1>
+        <p class="slogan">${BRAND_SLOGAN}</p>
+        <p class="home-sub">The TV is the game board. Everyone's phone is the controller. Every family gets their own private party room.</p>
+      </header>
+
+      <section class="home-cards">
+        <div class="patch home-card">
+          <div class="home-card-head">
+            <${Knit} name="gift" color="#8E1F2F" />
+            <div>
+              <h2>Host a Family Party</h2>
+              <p>Open this on your TV, Apple TV, or laptop to create a private room with a QR code.</p>
+            </div>
+          </div>
+          <button class="primary" disabled=${hosting} onClick=${hostParty}>
+            ${hosting ? 'Setting up your room…' : 'Start Big Screen'}
+          </button>
+        </div>
+
+        <form class="patch home-card" onSubmit=${joinParty}>
+          <div class="home-card-head">
+            <${Knit} name="bell" color="#1E4B3B" />
+            <div>
+              <h2>Join a Party</h2>
+              <p>Scan the QR code on the TV, or type the 4-letter room code below.</p>
+            </div>
+          </div>
+          <div class="code-row">
+            <input
+              class="code-input"
+              value=${code}
+              onInput=${(e) => { setCode(normalizeRoom(e.target.value)); setError(''); }}
+              maxlength="4"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="CODE"
+              aria-label="4-letter room code"
+            />
+            <button class="secondary" disabled=${joining || code.length !== 4}>
+              ${joining ? 'Checking…' : 'Join'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      ${error && html`<p class="home-error" role="alert">${error}</p>`}
+
+      <section class="home-games">
+        <h2>11 Christmas Party Games Inside</h2>
+        <ul class="home-game-grid">
+          ${GAME_LIST.map(([id, g]) => html`<li key=${id} class="patch mini-game">
+            <${Knit} name=${g.icon} color="#8E1F2F" />
+            <div>
+              <strong>${g.title}</strong>
+              <small>${g.blurb}</small>
+            </div>
+          </li>`)}
+        </ul>
+      </section>
+    </main>
+  </div>`;
+}
+
+render(html`<${Home} />`, document.getElementById('app'));

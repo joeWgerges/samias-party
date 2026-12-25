@@ -1,0 +1,25 @@
+{
+  "name": "samias-party",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js --open",
+    "build:vercel": "node scripts/build-vercel.mjs",
+    "test": "node --test test/game.test.js test/arena.test.js test/swipe.test.js test/server.test.js",
+    "e2e": "sh test/all.sh"
+  },
+  "dependencies": {
+    "@fontsource-variable/familjen-grotesk": "^5.3.1",
+    "@fontsource/bowlby-one": "^5.3.1",
+    "htm": "^3.1.1",
+    "qrcode-generator": "^2.0.4",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

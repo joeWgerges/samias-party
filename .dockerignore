@@ -1,0 +1,8 @@
+node_modules
+.git
+.artifacts
+.DS_Store
+test
+scripts
+vercel.json
+README.md

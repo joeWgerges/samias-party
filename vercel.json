@@ -1,0 +1,29 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build:vercel",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/host", "destination": "/host.html" },
+    { "source": "/host/:code", "destination": "/host.html" },
+    { "source": "/tv", "destination": "/host.html" },
+    { "source": "/tv/:code", "destination": "/host.html" },
+    { "source": "/join", "destination": "/play.html" },
+    { "source": "/join/:code", "destination": "/play.html" },
+    { "source": "/play", "destination": "/play.html" },
+    { "source": "/play/:code", "destination": "/play.html" }
+  ],
+  "headers": [
+    {
+      "source": "/vendor/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/config.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    }
+  ]
+}

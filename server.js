@@ -1,0 +1,394 @@
+import { createServer } from 'node:http';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import qrcode from 'qrcode-generator';
+import { Party, MAX_PLAYERS } from './game.js';
+import { toSvg } from './public/ink.js';
+
+const PORT = Number(process.env.PORT) || 4477;
+const PUBLIC_APP_URL = (process.env.PUBLIC_APP_URL || process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : '')).replace(/\/+$/, '');
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN || '*')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 200;
+const EMPTY_ROOM_TTL_MS = Number(process.env.EMPTY_ROOM_TTL_MS) || 30 * 60_000;
+const MAX_ROOM_IDLE_MS = Number(process.env.MAX_ROOM_IDLE_MS) || 6 * 60 * 60_000;
+const RATE_LIMIT_ENABLED = process.env.RATE_LIMIT !== '0';
+const root = (p) => fileURLToPath(new URL(p, import.meta.url));
+
+// ---- room codes ----
+
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // omit I, L, O for readability on TVs
+const BLOCKED_CODES = new Set([
+  'ANAL', 'ANUS', 'ARSE', 'CLIT', 'COCK', 'COON', 'CRAP', 'CUNT', 'DAMN', 'DICK',
+  'DYKE', 'FAGS', 'FART', 'FUCK', 'GOOK', 'HELL', 'HOMO', 'JERK', 'JIZZ', 'KIKE',
+  'KNOB', 'MUFF', 'NAZI', 'NIGA', 'PISS', 'POOP', 'PORN', 'PRIK', 'PUSS', 'RAPE',
+  'SHAG', 'SHIT', 'SLUT', 'SMUT', 'SPIC', 'SUCK', 'TITS', 'TURD', 'TWAT', 'WANK',
+]);
+
+export function normalizeCode(raw) {
+  return String(raw ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+}
+
+function generateCode() {
+  for (let tries = 0; tries < 200; tries++) {
+    const bytes = randomBytes(4);
+    let code = '';
+    for (let i = 0; i < 4; i++) code += CODE_CHARS[bytes[i] % CODE_CHARS.length];
+    if (!BLOCKED_CODES.has(code) && !rooms.has(code)) return code;
+  }
+  return null;
+}
+
+// ---- static files (used for local dev or single-host deployment) ----
+
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', woff2: 'font/woff2', svg: 'image/svg+xml' };
+const files = new Map();
+const addFile = (route, relPath) => {
+  const full = root(relPath);
+  if (existsSync(full)) files.set(route, { path: full, type: TYPES[relPath.split('.').pop()] || 'application/octet-stream' });
+};
+for (const name of readdirSync(root('./public'))) {
+  if (name === 'vendor') continue;
+  addFile(`/${name}`, `./public/${name}`);
+}
+if (existsSync(root('./public/vendor'))) {
+  for (const name of readdirSync(root('./public/vendor'))) addFile(`/vendor/${name}`, `./public/vendor/${name}`);
+}
+// Fall back to node_modules if public/vendor wasn't populated yet
+if (!files.has('/vendor/preact.js')) addFile('/vendor/preact.js', './node_modules/htm/preact/standalone.module.js');
+if (!files.has('/vendor/display.woff2')) addFile('/vendor/display.woff2', './node_modules/@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2');
+if (!files.has('/vendor/body.woff2')) addFile('/vendor/body.woff2', './node_modules/@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-normal.woff2');
+
+// ---- QR codes ----
+
+function qr(url) {
+  if (!url) return null;
+  const code = qrcode(0, 'M');
+  code.addData(url);
+  code.make();
+  const size = code.getModuleCount();
+  let path = '';
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (code.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`;
+  return { url, size, path };
+}
+
+// ---- CORS helpers ----
+
+function corsOrigin(req) {
+  const origin = req.headers.origin;
+  if (ALLOWED_ORIGINS.includes('*')) return origin || '*';
+  if (origin && ALLOWED_ORIGINS.includes(origin)) return origin;
+  return ALLOWED_ORIGINS[0] || '*';
+}
+
+function corsHeaders(req) {
+  return {
+    'access-control-allow-origin': corsOrigin(req),
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'content-type',
+    vary: 'Origin',
+  };
+}
+
+function sendJson(req, res, status, data) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...corsHeaders(req) });
+  res.end(JSON.stringify(data));
+}
+
+function resolveAppUrl(req) {
+  if (PUBLIC_APP_URL) return PUBLIC_APP_URL;
+  const origin = req.headers.origin;
+  if (origin && /^https?:\/\/[^/\s]+$/i.test(origin)) return origin.replace(/\/+$/, '');
+  const proto = req.headers['x-forwarded-proto']?.split(',')[0]?.trim() || 'http';
+  const host = req.headers['x-forwarded-host']?.split(',')[0]?.trim() || req.headers.host || `localhost:${PORT}`;
+  return `${proto}://${host}`;
+}
+
+// ---- rate limiter for room creation ----
+
+const roomCreates = new Map();
+function allowCreate(ip) {
+  if (!RATE_LIMIT_ENABLED) return true;
+  const now = Date.now();
+  const windowMs = 10 * 60_000;
+  const hits = (roomCreates.get(ip) ?? []).filter((t) => now - t < windowMs);
+  if (hits.length >= 30) {
+    roomCreates.set(ip, hits);
+    return false;
+  }
+  hits.push(now);
+  roomCreates.set(ip, hits);
+  return true;
+}
+
+// ---- multi-family room manager ----
+
+const rooms = new Map();
+const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
+
+function pushView(room, ws) {
+  if (ws.isHost) {
+    const joinUrl = `${room.appUrl}/join/${room.code}`;
+    send(ws, {
+      t: 'view',
+      view: {
+        ...room.party.view('host'),
+        roomCode: room.code,
+        links: { online: qr(joinUrl), url: joinUrl, wifi: null, tunnel: 'ready' },
+      },
+    });
+  } else if (ws.playerId) {
+    send(ws, { t: 'view', view: { ...room.party.view(ws.playerId), roomCode: room.code } });
+  }
+}
+
+function broadcast(room) {
+  if (room.queued) return;
+  room.queued = true;
+  setImmediate(() => {
+    room.queued = false;
+    for (const ws of room.sockets) pushView(room, ws);
+  });
+}
+
+function cleanupRooms() {
+  const now = Date.now();
+  for (const [code, room] of rooms) {
+    const idle = now - room.lastActivity;
+    const emptyExpired = room.sockets.size === 0 && idle > EMPTY_ROOM_TTL_MS;
+    const stale = idle > MAX_ROOM_IDLE_MS;
+    if (!emptyExpired && !stale) continue;
+    for (const ws of room.sockets) ws.close(4004, 'Room expired');
+    room.party.dispose();
+    rooms.delete(code);
+  }
+}
+
+function createRoom(appUrl) {
+  cleanupRooms();
+  if (rooms.size >= MAX_ROOMS) return null;
+  const code = generateCode();
+  if (!code) return null;
+  const hostKey = randomBytes(12).toString('base64url');
+  const room = {
+    code,
+    hostKey,
+    appUrl,
+    sockets: new Set(),
+    queued: false,
+    createdAt: Date.now(),
+    lastActivity: Date.now(),
+    party: null,
+  };
+  room.party = new Party({
+    onChange: () => broadcast(room),
+    onTick: (tick, everyone) => {
+      for (const ws of room.sockets) if (ws.isHost || (everyone && ws.playerId)) send(ws, { t: 'tick', ...tick });
+    },
+    onTell: (id, msg) => {
+      for (const ws of room.sockets) if (ws.playerId === id) send(ws, msg);
+    },
+    onRace: (progress) => {
+      for (const ws of room.sockets) if (ws.isHost || ws.playerId) send(ws, { t: 'race', progress });
+    },
+  });
+  rooms.set(code, room);
+  return room;
+}
+
+function attach(room, ws, player) {
+  for (const other of room.sockets) {
+    if (other !== ws && other.playerId === player.id) {
+      other.playerId = null;
+      send(other, { t: 'replaced' });
+      other.close();
+    }
+  }
+  ws.playerId = player.id;
+  send(ws, { t: 'welcome', token: player.token, roomCode: room.code });
+  room.party.setConnected(player.id, true);
+  pushView(room, ws);
+}
+
+function dropPlayer(room, id) {
+  for (const ws of room.sockets) {
+    if (ws.playerId !== id) continue;
+    ws.playerId = null;
+    send(ws, { t: 'bye' });
+  }
+  room.party.kick(id);
+}
+
+function onPlayerMessage(room, ws, msg) {
+  if (msg.t === 'hello') {
+    const player = room.party.findByToken(msg.token);
+    return player ? attach(room, ws, player) : send(ws, { t: 'bye' });
+  }
+  if (msg.t === 'join') {
+    if (ws.playerId) return;
+    const { player, error } = room.party.join(msg.name);
+    return error ? send(ws, { t: 'error', message: error }) : attach(room, ws, player);
+  }
+  if (!ws.playerId) return;
+  const reply = room.party.act(ws.playerId, msg);
+  if (reply) send(ws, reply);
+}
+
+function onHostMessage(room, ws, msg) {
+  if (msg.t === 'control') room.party.control(msg);
+  if (msg.t === 'kick') dropPlayer(room, msg.id);
+  if (msg.t === 'admin') room.party.setAdmin(msg.name);
+}
+
+// ---- HTTP server ----
+
+const server = createServer((req, res) => {
+  let pathname;
+  try {
+    pathname = new URL(req.url, 'http://x').pathname;
+  } catch {
+    return res.writeHead(400).end('Bad request');
+  }
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, corsHeaders(req));
+    return res.end();
+  }
+
+  if (pathname === '/health') {
+    let players = 0;
+    for (const room of rooms.values()) players += room.party.players.size;
+    return sendJson(req, res, 200, { ok: true, rooms: rooms.size, players });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/rooms') {
+    const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+    if (!allowCreate(ip)) return sendJson(req, res, 429, { error: 'Too many parties created recently. Try again in a few minutes.' });
+    const room = createRoom(resolveAppUrl(req));
+    if (!room) return sendJson(req, res, 503, { error: 'All party rooms are busy right now. Please try again shortly.' });
+    return sendJson(req, res, 201, { code: room.code, hostKey: room.hostKey, joinUrl: `${room.appUrl}/join/${room.code}` });
+  }
+
+  const roomCheck = req.method === 'GET' && pathname.match(/^\/api\/rooms\/([A-Za-z0-9]{1,8})$/);
+  if (roomCheck) {
+    const code = normalizeCode(roomCheck[1]);
+    const room = rooms.get(code);
+    if (!room) return sendJson(req, res, 404, { exists: false, error: 'Room not found. Check the 4-letter code on the TV.' });
+    return sendJson(req, res, 200, {
+      exists: true,
+      code: room.code,
+      players: room.party.players.size,
+      maxPlayers: MAX_PLAYERS,
+      full: room.party.players.size >= MAX_PLAYERS,
+    });
+  }
+
+  const art = pathname.match(/^\/art\/([A-Za-z]{4})\/([0-9a-f-]{36})\.svg$/);
+  if (art) {
+    const room = rooms.get(normalizeCode(art[1]));
+    const strokes = room?.party.gallery.get(art[2]);
+    if (!strokes) return res.writeHead(404, corsHeaders(req)).end('Not found');
+    res.writeHead(200, {
+      'content-type': 'image/svg+xml',
+      'cache-control': 'private, max-age=86400',
+      'content-security-policy': "default-src 'none'",
+      ...corsHeaders(req),
+    });
+    return res.end(toSvg(strokes));
+  }
+
+  // SPA / multi-page routes for local dev or single-host mode
+  let file = files.get(pathname);
+  if (!file) {
+    if (pathname === '/') file = files.get('/index.html');
+    else if (/^\/(host|tv)(\/[A-Za-z]{4})?$/.test(pathname)) file = files.get('/host.html');
+    else if (/^\/(join|play)(\/[A-Za-z]{4})?$/.test(pathname)) file = files.get('/play.html');
+  }
+  if (!file) return res.writeHead(404).end('Not found');
+  res.writeHead(200, {
+    'content-type': file.type,
+    'cache-control': pathname.startsWith('/vendor') ? 'public, max-age=86400' : 'no-cache',
+  });
+  res.end(readFileSync(file.path));
+});
+
+// ---- WebSocket server ----
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 200_000 });
+wss.on('error', () => {});
+wss.on('connection', (ws, req) => {
+  const params = new URL(req.url, 'http://x').searchParams;
+  const code = normalizeCode(params.get('room'));
+  const room = rooms.get(code);
+  if (!room) return ws.close(4004, 'Room not found');
+
+  if (params.get('role') === 'host') {
+    if (params.get('key') !== room.hostKey) return ws.close(4003, 'Not allowed');
+    ws.isHost = true;
+  }
+
+  ws.alive = true;
+  room.lastActivity = Date.now();
+  room.sockets.add(ws);
+  if (ws.isHost) pushView(room, ws);
+
+  ws.on('pong', () => { ws.alive = true; });
+  ws.on('error', () => {});
+  ws.on('message', (data) => {
+    let msg;
+    try { msg = JSON.parse(data); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
+    room.lastActivity = Date.now();
+    try {
+      if (ws.isHost) onHostMessage(room, ws, msg);
+      else onPlayerMessage(room, ws, msg);
+    } catch (err) {
+      console.error(`Room ${room.code}: ignored bad message:`, err.message);
+    }
+  });
+  ws.on('close', () => {
+    room.sockets.delete(ws);
+    room.lastActivity = Date.now();
+    if (ws.playerId) room.party.setConnected(ws.playerId, false);
+  });
+});
+
+setInterval(() => {
+  for (const room of rooms.values()) {
+    for (const ws of room.sockets) {
+      if (!ws.alive) { ws.terminate(); continue; }
+      ws.alive = false;
+      ws.ping();
+    }
+  }
+}, 10_000).unref();
+
+setInterval(cleanupRooms, 60_000).unref();
+
+function stop() {
+  for (const room of rooms.values()) room.party.dispose();
+  process.exit(0);
+}
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
+process.on('SIGHUP', stop);
+
+server.on('error', (err) => {
+  if (err.code !== 'EADDRINUSE') throw err;
+  console.log(`Samia's Party is already running on http://localhost:${PORT}`);
+  process.exit(1);
+});
+
+server.listen(PORT, () => {
+  console.log(`Samia's Party room server listening on port ${PORT}`);
+  if (PUBLIC_APP_URL) console.log(`Public app URL: ${PUBLIC_APP_URL}`);
+  else console.log(`Local app URL:  http://localhost:${PORT}`);
+  if (process.platform === 'darwin' && process.argv.includes('--open')) {
+    spawn('open', [`http://localhost:${PORT}`], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+  }
+});
