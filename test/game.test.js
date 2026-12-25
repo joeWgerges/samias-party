@@ -420,7 +420,12 @@ test('sketch: custom prompts come first in order across the four rounds', () => 
     mock.timers.tick(90_000);
     if (r < 4) press('next');
   }
-  assert.deepEqual(seen, ['Santa stuck in a chimney', 'A snowman on vacation', 'The family Christmas photo', 'Opening a terrible gift']);
+  assert.deepEqual(seen, [
+    'A flying shibshib (slipper) with wings',
+    'Mama chasing you with Kahk el 3eed',
+    'Waseem is trying to be romantic',
+    'Santa riding a camel instead of a sleigh',
+  ]);
 });
 
 test('sketch: someone who arrives late can still vote', () => {

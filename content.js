@@ -43,16 +43,29 @@ export const CHARADES = [
 
 // Sketch-Off: everyone draws the same one.
 export const FIRST_SKETCHES = [
-  'Santa stuck in a chimney', 'A snowman on vacation', 'The family Christmas photo', 'Opening a terrible gift',
+  'A flying shibshib (slipper) with wings',
+  'Mama chasing you with Kahk el 3eed',
+  'Waseem is trying to be romantic',
+  'Santa riding a camel instead of a sleigh',
 ];
 
 export const SKETCHES = [
-  'Santa on his day off', 'Rudolph after three drinks', 'The worst gift you ever got', 'A snowman on a beach vacation', 'Santa stuck in a drive-through',
+  // Egyptian comedy & family favorites
+  'A pyramid made of koshary', 'Teta chasing you with a plate of mahshi', 'A shawarma superhero flying over Cairo',
+  'Santa trying to eat a huge plate of fatta', 'A street cat stealing baladi bread', 'A Christmas tree decorated with mangoes and kunafa',
+  'Someone swimming in a pool of molokheya', 'Eating watermelon and white cheese at the beach', 'A tok-tok racing a Ferrari',
+  'Santa stuck in Cairo traffic', 'A microbus with 50 people squeezed inside', 'A tok-tok parked on top of a pyramid',
+  'A camel wearing sunglasses on vacation', 'A donkey wearing a Santa hat', 'The Sphinx wearing an ugly Christmas sweater',
+  'The Sphinx sneezing', 'A mummy running late for school', 'A pharaoh playing football (soccer)',
+  'A snowman melting in Cairo', 'A street cat sitting on a throne like a king', 'Teta saying "you\'re so skinny, eat more!"',
+  'Mama is telling you (Enta Haftan)', 'Waseem fall asleep in front of the TV',
+  // Kid-friendly Christmas classics
+  'Santa on his day off', 'The worst gift you ever got', 'A snowman on a beach vacation', 'Santa stuck in a drive-through',
   'The person on your left as an elf', 'The person on your right as a gingerbread cookie', 'This family on a roller coaster', 'A turkey getting revenge',
   'The Grinch at a spa', 'Mrs. Claus on a motorcycle', 'A reindeer at a job interview', 'An elf quitting on the spot', 'Santa going through airport security',
   'A cat destroying the tree', 'Your Christmas outfit', 'A penguin DJ', 'A gingerbread house crime scene', 'Santa\'s mugshot', 'The ugliest sweater ever made',
-  'A snowman meeting a hair dryer', 'What the dog wants for Christmas', 'Santa\'s dating profile photo', 'A very angry nutcracker', 'Two reindeer on a first date',
-  'Someone regretting the last eggnog', 'An elf on a coffee break', 'The host of this party', 'You on January 1', 'Santa trying yoga', 'A Christmas tree with a face',
+  'A snowman meeting a hair dryer', 'What the dog wants for Christmas', 'A very angry nutcracker', 'Two reindeer on a first date',
+  'An elf on a coffee break', 'The host of this party', 'You on January 1', 'Santa trying yoga', 'A Christmas tree with a face',
   'A polar bear at a hot tub party', 'The family group chat', 'A sleigh in rush hour traffic', 'Frosty\'s gym selfie', 'A candy cane superhero',
   'Karaoke gone wrong', 'Santa and the wrong chimney', 'A raccoon stealing Christmas dinner', 'An octopus wrapping presents',
 ];
