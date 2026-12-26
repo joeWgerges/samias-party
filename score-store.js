@@ -41,6 +41,17 @@ const saveIfCurrent = `
   return 1
 `;
 
+// The activity record and game snapshot must describe the same handoff.
+const recoverPair = `
+  if redis.call('GET', KEYS[1]) ~= ARGV[1] or redis.call('GET', KEYS[2]) ~= ARGV[3] then return 0 end
+  local ttl = redis.call('PTTL', KEYS[2])
+  if ttl <= 0 then return 0 end
+  redis.call('MSET', KEYS[1], ARGV[2], KEYS[2], ARGV[4])
+  redis.call('PEXPIRE', KEYS[1], ARGV[5])
+  redis.call('PEXPIRE', KEYS[2], ttl)
+  return 1
+`;
+
 export async function connectStore(url) {
   if (!url) return null;
   const client = createClient({
@@ -72,6 +83,9 @@ export async function connectStore(url) {
     read: key => client.get(key),
     write: (key, previous, value, ttl) => client.eval(saveIfCurrent, {
       keys: [key], arguments: [previous || '', value, String(ttl)],
+    }),
+    recoverPair: (key, previous, next, activityKey, priorActivity, nextActivity, ttl) => client.eval(recoverPair, {
+      keys: [key, activityKey], arguments: [previous, next, priorActivity, nextActivity, String(ttl)],
     }),
     subscribe(refresh) { listeners.add(refresh); return () => listeners.delete(refresh); },
     close() { if (client.isOpen) client.destroy(); },

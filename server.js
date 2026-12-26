@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { createDashboardAccess, dashboardConfigured } from './dashboard-access.js';
 import { createDashboardStats } from './dashboard-stats.js';
 import { createScreenPairing } from './screen-pairing.js';
+import { applyOwnerRecovery } from './room-recovery.js';
+import { setTimeout as delay } from 'node:timers/promises';
 import { WebSocketServer } from 'ws';
 import qrcode from 'qrcode-generator';
 import { Party, MAX_PLAYERS } from './game.js';
@@ -23,13 +25,12 @@ if (process.env.SCORE_STORE_URL && !process.env.SCORE_STORE_SECRET) throw Error(
 const store = await connectStore(process.env.SCORE_STORE_URL);
 // The dashboard is separate from TV and phone permissions. All requests use
 // the browser's own origin, including the public site's reverse proxy.
-const ownerStats = dashboardConfigured(process.env.DASHBOARD_PASSWORD_HASH)
-  ? await createDashboardStats({ store, secret: process.env.SCORE_STORE_SECRET }) : null;
+let ownerStats = null;
 const ownerAccess = createDashboardAccess({
   passwordHash: process.env.DASHBOARD_PASSWORD_HASH,
   origins: ['https://samiasparty.com', 'https://www.samiasparty.com', process.env.RENDER_EXTERNAL_URL,
     PUBLIC_APP_URL, `http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`].filter(Boolean),
-  getReport: ownerStats?.report,
+  getReport: () => ownerStats?.report(),
 });
 const prefix = 'samia:room:v1:';
 const roomCodec = code => scoreCodec(process.env.SCORE_STORE_SECRET, prefix + code);
@@ -274,14 +275,57 @@ function decodeRoom(code, value) {
   return record;
 }
 
-if (store) {
-  const saved = await store.list(prefix);
-  for (const [key, value] of saved) {
+async function readRooms() {
+  const valid = [];
+  if (!store) return valid;
+  for (const [key, value] of await store.list(prefix)) {
     const record = decodeRoom(key.slice(prefix.length), value);
-    if (Date.now() - record.activeAt < EMPTY_ROOM_TTL_MS) openRoom(record, value);
+    if (Date.now() - record.activeAt < EMPTY_ROOM_TTL_MS) valid.push({ record, value });
   }
-  console.log('Room score storage connected.');
+  return valid;
 }
+
+// Render probes the replacement before routing families to it. Never make a
+// probe's snapshot authoritative: the outgoing instance can still be scoring.
+// Read again when real traffic arrives, before accepting any game messages.
+let startup = await readRooms();
+const recovery = process.env.OWNER_SCORE_RECOVERY ? {
+  store, secret: process.env.SCORE_STORE_SECRET,
+  encodedPlan: process.env.OWNER_SCORE_RECOVERY, ttl: EMPTY_ROOM_TTL_MS,
+} : null;
+if (recovery) {
+  // Reject a bad plan before the health probe can retire the live process.
+  const check = await applyOwnerRecovery({ ...recovery, verifyOnly: true });
+  if (!['verified', 'not-current', 'expired'].includes(check)) throw Error('Recovery preflight failed.');
+  console.log('Owner score preflight:', check);
+}
+const restoreAfterHandoff = store && (startup.length || recovery);
+let starting;
+async function restoreRooms() {
+  if (restoreAfterHandoff) {
+    await delay(recovery ? 5500 : 1200);
+    if (recovery) {
+      const result = await applyOwnerRecovery(recovery);
+      console.log('Owner score reconciliation:', result);
+      if (result === 'busy' || result === 'mismatch') throw Error('Score reconciliation needs review.');
+    }
+    startup = await readRooms();
+  }
+  if (dashboardConfigured(process.env.DASHBOARD_PASSWORD_HASH)) {
+    ownerStats = await createDashboardStats({ store, secret: process.env.SCORE_STORE_SECRET });
+  }
+  for (const { record, value } of startup) openRoom(record, value);
+  startup = null;
+}
+function readyForRooms() {
+  return starting ??= restoreRooms().catch(error => {
+    starting = null;
+    console.error('Room handoff incomplete. Waiting for the next connection.');
+    throw error;
+  });
+}
+if (!restoreAfterHandoff) await readyForRooms();
+if (store) console.log('Room score storage connected.');
 
 // The TV keeps a sealed copy in case the free cache also restarts. A current
 // room (including a saved reset) is always authoritative. Room codes, original
@@ -423,7 +467,7 @@ function connectScreen(ws, req) {
 
 // ---- HTTP server ----
 
-const server = createServer((req, res) => {
+const server = createServer(function route(req, res) {
   let pathname;
   try {
     pathname = new URL(req.url, 'http://x').pathname;
@@ -431,6 +475,15 @@ const server = createServer((req, res) => {
     return res.writeHead(400).end('Bad request');
   }
 
+  if (startup && (pathname.startsWith('/api/') || pathname.startsWith('/art/'))) {
+    void readyForRooms().then(() => {
+      if (!res.destroyed) route(req, res);
+    }).catch(() => {
+      if (!res.headersSent) res.writeHead(503, { 'cache-control': 'no-store', 'retry-after': '5' });
+      res.end();
+    });
+    return;
+  }
   // These routes must never inherit the permissive public game CORS policy.
   if (pathname.startsWith('/api/dashboard/')) {
     void ownerAccess(req, res, pathname).catch(() => {
@@ -445,10 +498,10 @@ const server = createServer((req, res) => {
   }
 
   if (pathname === '/health') {
-    let players = 0;
+    let players = startup?.reduce((n, item) => n + item.record.party.players.length, 0) ?? 0;
     for (const room of rooms.values()) players += room.party.players.size;
     const connected = [...rooms.values()].filter(room => [...room.sockets].some(ws => ws.isHost || ws.screenGrant || ws.playerId)).length;
-    return sendJson(req, res, 200, { ok: true, rooms: rooms.size, players, connected, scoreStorage: Boolean(store) });
+    return sendJson(req, res, 200, { ok: true, rooms: startup?.length ?? rooms.size, players, connected, scoreStorage: Boolean(store) });
   }
 
   if (req.method === 'POST' && pathname === '/api/rooms') {
@@ -514,7 +567,16 @@ const server = createServer((req, res) => {
 
 // ---- WebSocket server ----
 
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 200_000 });
+const wss = new WebSocketServer({ noServer: true, path: '/ws', maxPayload: 200_000 });
+server.on('upgrade', (req, socket, head) => {
+  socket.on('error', () => socket.destroy());
+  const accept = () => {
+    if (socket.destroyed || stopping) return socket.destroy();
+    wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
+  };
+  if (!startup) return accept();
+  void readyForRooms().then(accept).catch(() => socket.destroy());
+});
 wss.on('error', () => {});
 wss.on('connection', (ws, req) => {
   ws.on('error', () => {});
@@ -609,7 +671,7 @@ setInterval(() => {
 }, 10_000).unref();
 
 setInterval(cleanupRooms, 60_000).unref();
-if (ownerStats) setInterval(() => { void ownerStats.checkpoint(); }, 15_000).unref();
+setInterval(() => { void ownerStats?.checkpoint(); }, 15_000).unref();
 
 let stopping = false;
 async function stop() {
