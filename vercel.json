@@ -3,6 +3,8 @@
   "buildCommand": "npm run build:vercel",
   "outputDirectory": "public",
   "rewrites": [
+    { "source": "/dashboard", "destination": "/dashboard.html" },
+    { "source": "/api/dashboard/:action", "destination": "https://samias-party-server.onrender.com/api/dashboard/:action" },
     { "source": "/host", "destination": "/host.html" },
     { "source": "/host/:code", "destination": "/host.html" },
     { "source": "/tv", "destination": "/host.html" },
@@ -13,6 +15,23 @@
     { "source": "/play/:code", "destination": "/play.html" }
   ],
   "headers": [
+    {
+      "source": "/dashboard(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/api/dashboard/:action",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store" }
+      ]
+    },
     {
       "source": "/vendor/(.*)",
       "headers": [

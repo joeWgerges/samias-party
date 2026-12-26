@@ -87,8 +87,9 @@ function tally(votes, ids) {
 
 /** One party: the players, the scores and whichever game is on screen. */
 export class Party {
-  constructor({ onChange = () => {}, onRace = () => {}, onTick = () => {}, onTell = () => {} } = {}) {
+  constructor({ onChange = () => {}, onGameStart = () => {}, onRace = () => {}, onTick = () => {}, onTell = () => {} } = {}) {
     this.onChange = onChange;
+    this.onGameStart = onGameStart;
     this.onRace = onRace;
     this.onTick = onTick; // fast updates while a game is moving
     this.onTell = onTell; // a word to one phone
@@ -334,6 +335,7 @@ export class Party {
       this.startWhispers(mode);
     }
     if (game === 'rescue') this.startRescue();
+    if (this.scene.type === game) this.onGameStart(game);
   }
 
   advance() {

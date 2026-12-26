@@ -68,7 +68,8 @@ function Join({ roomCode, error, onEnterRoom }) {
         : html`<label for="code">Room code</label>
           <input id="code" class="code-input" value=${code} onInput=${(e) => { setCode(normalizeRoom(e.target.value)); setLocalError(''); }} maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4-letter code on TV" />`}
       <label for="name">Your name</label>
-      <input id="name" value=${name} onInput=${(e) => setName(e.target.value)} maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="What the family calls you" />
+      <input id="name" aria-describedby="nickname-notice" value=${name} onInput=${(e) => setName(e.target.value)} maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="What the family calls you" />
+      <small id="nickname-notice">Use a nickname. The site owner can see your name, score and play time for up to 30 days after the room’s last activity.</small>
       ${shownError && html`<p class="error" role="alert">${shownError}</p>`}
       <button class="primary" disabled=${checking || !name.trim() || (!roomCode && code.length !== 4)}>
         ${checking ? 'Joining…' : 'Join the party'}

@@ -350,6 +350,8 @@ main.slice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2.4
 .phone .kicker { font-weight: 600; color: #F4CB6B; text-align: center; }
 .join-form .patch, .stack { width: 100%; display: grid; gap: .9em; text-align: left; }
 .join-form h1 { font-size: 2.1em; }
+#nickname-notice { color: var(--ink-soft); font-size: max(.78em, 14px); line-height: 1.35; }
+.join-form .code-input::placeholder { font-size: .73em; letter-spacing: .08em; }
 .phone .slogan { font-size: 1em; font-weight: 600; color: #F4CB6B; text-wrap: balance; }
 label { font-family: Display; font-size: 1.15em; }
 input { width: 100%; background: #fff; border: 2px solid #c9ae84; border-radius: 10px; padding: .75em .8em; color: var(--ink); min-width: 0; }

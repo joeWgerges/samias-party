@@ -4,6 +4,8 @@ import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { connectStore, trackScores, scoreCodec } from './score-store.js';
 import { fileURLToPath } from 'node:url';
+import { createDashboardAccess, dashboardConfigured } from './dashboard-access.js';
+import { createDashboardStats } from './dashboard-stats.js';
 import { WebSocketServer } from 'ws';
 import qrcode from 'qrcode-generator';
 import { Party, MAX_PLAYERS } from './game.js';
@@ -18,6 +20,16 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN || '*')
 const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 200;
 if (process.env.SCORE_STORE_URL && !process.env.SCORE_STORE_SECRET) throw Error('Configure a private SCORE_STORE_SECRET to enable score recovery.');
 const store = await connectStore(process.env.SCORE_STORE_URL);
+// The dashboard is separate from TV and phone permissions. All requests use
+// the browser's own origin, including the public site's reverse proxy.
+const ownerStats = dashboardConfigured(process.env.DASHBOARD_PASSWORD_HASH)
+  ? await createDashboardStats({ store, secret: process.env.SCORE_STORE_SECRET }) : null;
+const ownerAccess = createDashboardAccess({
+  passwordHash: process.env.DASHBOARD_PASSWORD_HASH,
+  origins: ['https://samiasparty.com', 'https://www.samiasparty.com', process.env.RENDER_EXTERNAL_URL,
+    PUBLIC_APP_URL, `http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`].filter(Boolean),
+  getReport: ownerStats?.report,
+});
 const prefix = 'samia:room:v1:';
 const roomCodec = code => scoreCodec(process.env.SCORE_STORE_SECRET, prefix + code);
 const keyDigest = key => typeof key === 'string' && createHash('sha256').update(key).digest('hex');
@@ -162,6 +174,7 @@ function broadcast(room) {
   setImmediate(() => {
     room.queued = false;
     room.scores?.changed();
+    if (rooms.get(room.code) === room && !stopping) ownerStats?.observe(room);
     for (const ws of room.sockets) pushView(room, ws);
   });
 }
@@ -174,6 +187,7 @@ function cleanupRooms() {
     const stale = idle > MAX_ROOM_IDLE_MS;
     if (!emptyExpired && !stale) continue;
     for (const ws of room.sockets) ws.close(4004, 'Room expired');
+    ownerStats?.observe(room, 'close');
     room.party.dispose();
     void room.scores?.stop();
     rooms.delete(code);
@@ -197,6 +211,7 @@ function openRoom({ code, appUrl, hostDigest, activeAt, party: saved }, initial 
   };
   room.party = new Party({
     onChange: () => broadcast(room),
+    onGameStart: () => ownerStats?.observe(room, 'begin'),
     onTick: (tick, everyone) => {
       for (const ws of room.sockets) if (ws.isHost || (everyone && ws.playerId)) send(ws, { t: 'tick', ...tick });
     },
@@ -221,6 +236,7 @@ function openRoom({ code, appUrl, hostDigest, activeAt, party: saved }, initial 
     });
     if (!initial) room.scores.changed();
   }
+  if (saved) ownerStats?.observe(room, 'restore');
   return room;
 }
 
@@ -318,6 +334,14 @@ const server = createServer((req, res) => {
     return res.writeHead(400).end('Bad request');
   }
 
+  // These routes must never inherit the permissive public game CORS policy.
+  if (pathname.startsWith('/api/dashboard/')) {
+    void ownerAccess(req, res, pathname).catch(() => {
+      if (!res.headersSent) res.writeHead(500, { 'cache-control': 'private, no-store' });
+      res.end();
+    });
+    return;
+  }
   if (req.method === 'OPTIONS') {
     res.writeHead(204, corsHeaders(req));
     return res.end();
@@ -371,13 +395,21 @@ const server = createServer((req, res) => {
   let file = files.get(pathname);
   if (!file) {
     if (pathname === '/') file = files.get('/index.html');
+    else if (pathname === '/dashboard' || pathname === '/dashboard/') file = files.get('/dashboard.html');
     else if (/^\/(host|tv)(\/[A-Za-z]{4})?$/.test(pathname)) file = files.get('/host.html');
     else if (/^\/(join|play)(\/[A-Za-z]{4})?$/.test(pathname)) file = files.get('/play.html');
   }
   if (!file) return res.writeHead(404).end('Not found');
+  if (pathname.startsWith('/dashboard')) {
+    res.setHeader('content-security-policy', "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    res.setHeader('x-frame-options', 'DENY');
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('referrer-policy', 'no-referrer');
+    res.setHeader('x-robots-tag', 'noindex, nofollow');
+  }
   res.writeHead(200, {
     'content-type': file.type,
-    'cache-control': pathname.startsWith('/vendor') ? 'public, max-age=86400' : 'no-cache',
+    'cache-control': pathname.startsWith('/dashboard') ? 'private, no-store' : pathname.startsWith('/vendor') ? 'public, max-age=86400' : 'no-cache',
   });
   res.end(readFileSync(file.path));
 });
@@ -439,6 +471,7 @@ function subscribeRoom(room, ws) {
       if (ws.isHost || ws.playerId) {
         activity(room);
         if (msg.t === 'sync') return send(ws, { t: 'sync', now: Date.now() });
+        ownerStats?.input(room);
       }
       if (ws.isHost) onHostMessage(room, ws, msg);
       else onPlayerMessage(room, ws, msg);
@@ -465,6 +498,7 @@ setInterval(() => {
 }, 10_000).unref();
 
 setInterval(cleanupRooms, 60_000).unref();
+if (ownerStats) setInterval(() => { void ownerStats.checkpoint(); }, 15_000).unref();
 
 let stopping = false;
 async function stop() {
@@ -473,10 +507,12 @@ async function stop() {
   setTimeout(() => process.exit(1), 8000).unref();
   server.close();
   await Promise.all([...rooms.values()].map(async room => {
+    ownerStats?.observe(room, 'close');
     room.party.dispose();
     room.scores?.changed();
     await room.scores?.stop();
   }));
+  await ownerStats?.drain();
   store?.close();
   process.exit(0);
 }
