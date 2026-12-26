@@ -1,0 +1,28 @@
+/* Extra space for large arena rooms; smaller-room layouts remain familiar. */
+.host .arena-results.large { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 1.5em; padding-inline: 1.8em; }
+.host .arena-results.large .shout h1 { font-size: 2.7em; }
+.host .arena-results.large .shout p { font-size: 1.15em; }
+.host .arena-results.large .shout .hero { height: 18vh; margin-bottom: .8em; }
+.host .arena-results.large > .patch { width: 100%; padding: 1.1em 1.2em; }
+.arena-ranking.large { display: flex; flex-direction: column; gap: .75em; }
+.arena-ranking.large .ranking { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5em 1em; font-size: 1em; }
+.arena-ranking.large .ranking li { min-width: 0; gap: .35em; }
+.arena-ranking.large .ranking li::before { width: 1.4em; flex: none; }
+.arena-ranking.large .ranking .person { flex: 1; }
+.arena-ranking.large .ranking b { flex: none; font-size: .9em; }
+.arena-page { font-size: .8em; font-weight: 600; color: var(--ink-soft); }
+.host .tug.large-arena { gap: .7em; }
+.host .tug.large-arena .rope { grid-template-columns: minmax(0, 1fr) 6em minmax(0, 1fr); }
+.host .tug.large-arena .crew { gap: .35em; }
+.host .tug.large-arena .crew img { height: 3em; padding: .3em; }
+.crew-more { padding: .3em; color: var(--cream); background: var(--pine); border-radius: .4em; }
+.host .tug.large-arena .rosters { font-size: 1em; padding-bottom: 4em; gap: 6em; }
+.phone .arena-number { font-weight: 700; color: var(--gold); }
+.phone .tugpad .hoof-top p { overflow-wrap: anywhere; }
+@media (max-width: 375px) {
+  .phone .snowpad .hero { max-height: 17vh; }
+  .phone .snowpad .stick span { font-size: .85em; }
+  .phone .snowpad .throw small { font-size: .45em; }
+}
+/* Keep the countdown clear of the fifty jersey labels. */
+.host .snow.large-arena .big-count { inset: .15em 5.2em auto auto; font-size: 2.4em; }

@@ -71,21 +71,23 @@ export function SnowPad({ view, send }) {
       pad.fire(throwing.size > 0);
     };
     const drop = () => { throwing.clear(); pad.letGo(); pad.fire(false); };
+    pad.release = drop;
     const kinds = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
     for (const kind of kinds) el.addEventListener(kind, touch, { passive: false });
     document.addEventListener('visibilitychange', drop);
-    return () => { for (const kind of kinds) el.removeEventListener(kind, touch); document.removeEventListener('visibilitychange', drop); };
+    return () => { drop(); for (const kind of kinds) el.removeEventListener(kind, touch); document.removeEventListener('visibilitychange', drop); };
   }, []);
+  useEffect(() => { if (!['countdown', 'play'].includes(s.phase)) pad.release?.(); }, [s.phase]);
   const mouse = (fn) => (e) => { if (e.pointerType === 'touch') return; e.preventDefault(); fn(e); };
   const down = mouse((e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* already lifted */ } pad.grab('mouse', e.clientX, e.clientY); });
   const move = mouse((e) => { if (stick.pointer === 'mouse') pad.drag(e.clientX, e.clientY); });
   const up = mouse(() => { if (stick.pointer === 'mouse') pad.letGo(); });
-  const title = s.phase === 'countdown' ? `Find this on the TV` : s.phase === 'roundend' ? (s.order[0] === view.me.id ? 'You win the round' : `${ordinal(s.order.indexOf(view.me.id) + 1)} place`) : out ? 'You are out' : `${s.standing} standing`;
+  const title = s.phase === 'countdown' ? (s.total > 24 ? `Find #${s.number} on the TV` : 'Find this on the TV') : s.phase === 'roundend' ? (s.order[0] === view.me.id ? 'You win the round' : (s.order.includes(view.me.id) ? `${ordinal(s.order.indexOf(view.me.id) + 1)} place` : 'Round over')) : out ? 'You are out' : `${s.standing} standing`;
   return html`<main ref=${root} class=${`snowpad ${out ? 'out' : ''}`}><div class="hoof-top">
-      ${s.phase === 'countdown' ? html`<${Knit} name=${view.me.motif} color="#F7ECD6" cls="hero" />` : ''}<h1>${title}</h1>
+      ${s.phase === 'countdown' ? html`<${Knit} name=${view.me.motif} color="#F7ECD6" cls="hero" />` : ''}<h1>${title}</h1>${s.total > 24 && s.phase === 'play' && html`<p class="arena-number">You are #${s.number}</p>`}
       ${s.phase === 'roundend' ? html`<${Gain} points=${s.gains[view.me.id]} />` : out ? html`<p>Drop giant snowballs on whoever is left.</p>` : html`<p class="lives" aria-label=${`${s.lives} lives left`}>${[0, 1, 2].map((i) => html`<i class=${i < s.lives ? 'on' : ''}></i>`)}</p>`}</div>
-    <div class="pads"><div class="stick" role="application" aria-label="Drag to move" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}><i></i><span>${seconds ? Math.min(3, seconds) : 'Drag to move'}</span></div>
-      <button class=${`throw ${held ? 'held' : ''}`} onPointerDown=${mouse(() => pad.fire(true))} onPointerUp=${mouse(() => pad.fire(false))} onPointerLeave=${mouse(() => pad.fire(false))}><i key=${throws} class=${throws ? 'reload' : ''}></i>${out ? 'Drop one' : html`<span>Throw<small>Hold to keep throwing</small></span>`}</button></div></main>`;
+    <div class="pads"><div class="stick" role="application" aria-label="Drag to move" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}><i></i><span>${seconds ? (s.total > 24 ? seconds : Math.min(3, seconds)) : 'Drag to move'}</span></div>
+      <button class=${`throw ${held ? 'held' : ''}`} onPointerDown=${mouse(() => pad.fire(true))} onPointerUp=${mouse(() => pad.fire(false))} onPointerLeave=${mouse(() => pad.fire(false))} onPointerCancel=${mouse(() => pad.fire(false))} disabled=${!['countdown', 'play'].includes(s.phase)}><i key=${throws} class=${throws ? 'reload' : ''}></i>${out ? 'Drop one' : html`<span>Throw<small>Hold to keep throwing</small></span>`}</button></div></main>`;
 }
 
 export function SnowResults({ view }) {
@@ -116,7 +118,7 @@ export function Duel({ view, send }) {
   if (!s.dueling) {
     const can = s.phase === 'ready' && s.first;
     return html`<main class="screen centre" ref=${root}><p class="kicker">${s.round}</p><h1>${who(s.a).name} vs ${who(s.b).name}</h1>
-      ${s.phase === 'point' ? html`<p>${s.point.early ? `${who(s.point.early).name} went too early.` : `${who(s.point.winner).name} was faster.`}</p>${s.point.over && s.bet && html`<${Gain} points=${s.gains[me]} />`}`
+      ${s.phase === 'point' ? html`<p>${s.point.early ? `${who(s.point.early).name} went too early.` : (s.point.toss ? 'A tied draw went to a coin toss.' : `${who(s.point.winner).name} was faster.`)}</p>${s.point.over && s.bet && html`<${Gain} points=${s.gains[me]} />`}`
         : can ? html`<p>Who wins? A right guess is worth 25 points.</p><div class="ballot">${[s.a, s.b].map((id) => html`<button key=${id} class=${s.bet === id ? 'picked' : ''} aria-pressed=${s.bet === id} onClick=${() => { buzz(10); send({ t: 'bet', target: id }); }}><${Person} p=${who(id)} /></button>`)}</div>`
           : html`<p>${s.bet ? `You picked ${who(s.bet).name}. ` : ''}Watch the big screen, and heckle.</p>`}</main>`;
   }
@@ -141,7 +143,7 @@ export function DuelResults({ view }) {
   const mine = s.ranking.find((r) => r.id === view.me.id);
   const won = s.champion === view.me.id;
   return html`<main class="screen centre"><${Knit} name=${view.me.motif} color=${won ? '#E8B23A' : '#F7ECD6'} cls="hero" /><h1>${won ? 'Quickest draw at the party' : `${who(s.champion).name} wins`}</h1>
-    ${mine && html`<p>You won ${mine.wins} ${mine.wins === 1 ? 'match' : 'matches'}.</p><${Gain} points=${mine.wins * 100 + (won ? 300 : 0)} />`}${s.fastest && html`<p>Fastest: ${who(s.fastest.id).name}, ${s.fastest.ms} ms.</p>`}</main>`;
+    ${mine && html`<p>You won ${mine.wins} ${mine.wins === 1 ? 'match' : 'matches'}.</p><${Gain} points=${mine.points ?? mine.wins * 100 + (won ? 300 : 0)} />`}${s.fastest && html`<p>Fastest: ${who(s.fastest.id).name}, ${s.fastest.ms} ms.</p>`}</main>`;
 }
 
 // ---- Tug of War ----
@@ -190,13 +192,13 @@ export function Tug({ view, send }) {
   if (s.mine === null) return html`<main class="screen centre" ref=${root}><h1>You are in next round</h1></main>`;
   const team = s.teams[mine];
   return html`<main ref=${root} class=${`tugpad side${mine}`}><div class="hoof-top"><h1>${s.phase === 'countdown' ? team.name : s.phase === 'pullend' ? (s.side === mine ? 'You pulled it' : 'Dragged in') : word?.word ?? 'On the beat'}</h1>
-      <div class="ropebar"><i></i></div><p>${s.phase === 'countdown' ? `With ${list(team.ids.filter((id) => id !== view.me.id).map((id) => who(id).name)) || 'just you'}` : s.phase === 'pullend' ? html`<${Gain} points=${s.gains[view.me.id]} />` : 'One tap each time the ring closes'}</p></div>
-    <button class=${`beat ${word ? (word.good ? 'good' : 'bad') : ''}`} onPointerDown=${tap}><i class="ring"></i><span>${s.phase === 'countdown' ? seconds : s.phase === 'pull' ? 'Pull' : ''}</span></button></main>`;
+      <div class="ropebar"><i></i></div><p>${s.phase === 'countdown' ? (team.ids.length > 12 ? `You + ${team.ids.length - 1} teammates` : `With ${list(team.ids.filter((id) => id !== view.me.id).map((id) => who(id).name)) || 'just you'}`) : s.phase === 'pullend' ? html`<${Gain} points=${s.gains[view.me.id]} />` : 'One tap each time the ring closes'}</p></div>
+    <button class=${`beat ${word ? (word.good ? 'good' : 'bad') : ''}`} onPointerDown=${tap} disabled=${s.phase !== 'pull'}><i class="ring"></i><span>${s.phase === 'countdown' ? seconds : s.phase === 'pull' ? 'Pull' : ''}</span></button></main>`;
 }
 
 export function TugResults({ view }) {
   const s = view.scene;
   const i = s.rhythm.findIndex((r) => r.id === view.me.id);
   const won = s.mine === s.side;
-  return html`<main class="screen centre"><h1>${s.mine === null ? `${s.teams[s.side].name} wins` : won ? 'Your team wins' : 'Your team got wet'}</h1>${i >= 0 && html`<p>${i === 0 ? 'Best rhythm in the room' : 'Your rhythm'}: ${s.rhythm[i].percent}%</p>`}${s.mine !== null && html`<${Gain} points=${s.gains[view.me.id]} />`}</main>`;
+  return html`<main class="screen centre"><h1>${s.mine === null ? `${s.teams[s.side].name} wins` : won ? 'Your team wins' : 'Your team got wet'}</h1>${i >= 0 && html`<p>${s.rhythm[i].qualified === false ? 'Play five beats to earn a rhythm score' : `${i === 0 ? 'Best rhythm in the room' : 'Your rhythm'}: ${s.rhythm[i].percent}%`}</p>`}${s.mine !== null && html`<${Gain} points=${s.gains[view.me.id]} />`}</main>`;
 }

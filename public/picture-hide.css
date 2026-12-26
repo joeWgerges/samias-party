@@ -178,3 +178,6 @@
 }
 .pg-hide-spots { grid-template-rows: minmax(0, 1fr); }
 .pg-hide-place { min-height: 0; align-self: stretch; }
+.pg-hide-pages { display: flex; justify-content: center; gap: 0.4em; flex: none; padding: 0.15em; }
+.pg-hide-pages i { width: 0.5em; height: 0.5em; border-radius: 50%; background: #cf8b85; }
+.pg-hide-pages i.pg-hide-page-current { background: var(--gold); }

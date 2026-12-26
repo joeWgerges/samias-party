@@ -113,3 +113,10 @@
 .joes-tv .joes-winners-many .person { gap: .3em; }
 .joes-tv .joes-winners-many .person .knit { width: 1.2em; height: 1.2em; }
 .joes-phone .joes-winners-many { font-size: .85em; gap: .3em .6em; }
+
+/* Large rooms rotate readable TV pages; each phone keeps its own result. */
+.joes-page { font-size: .75em; margin-bottom: .6em; }
+.joes-tv.joes-large .joes-scores.joes-many { font-size: .9em; gap: .3em .8em; }
+.joes-tv.joes-large .joes-winners.joes-winners-many { font-size: 1em; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.joes-guess-count { display: block; font-size: 1.15em; }
+.joes-own-score { text-align: center; padding: .8em; }

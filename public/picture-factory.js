@@ -6,6 +6,26 @@ const EMOJI = { head: '🙂', outfit: '👕', feet: '👟' };
 const LABEL = (part, id) => FACTORY_CHOICES[part]?.find(choice => choice.id === id)?.label ?? 'Mystery';
 const viewBoxes = { head: '0 1 120 67', outfit: '4 63 112 77', feet: '7 133 106 54' };
 const trim = '#352b36';
+
+function useScenePage(s, sceneId, pages, cycle = false) {
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    const sync = () => {
+      const remaining = s.paused ? s.remainingMs : Math.max(0, (s.endsAt ?? serverNow()) - serverNow());
+      const elapsed = Math.max(0, (s.durationMs ?? 10_000) - (remaining ?? 0));
+      const step = Math.floor(elapsed / (cycle ? 4_000 : (s.durationMs ?? 10_000) / Math.max(1, pages)));
+      setPage(pages > 1 ? cycle ? step % pages : Math.min(pages - 1, step) : 0);
+    };
+    sync();
+    if (pages <= 1 || s.paused) return;
+    const timer = setInterval(sync, 200);
+    return () => clearInterval(timer);
+  }, [sceneId, pages, cycle, s.paused, s.endsAt, s.remainingMs, s.durationMs]);
+  return Math.min(Math.max(0, pages - 1), page);
+}
+function Pages({ page, pages }) {
+  return pages > 1 ? html`<div class="pg-factory-pages" aria-label=${`Page ${page + 1} of ${pages}`} data-factory-page=${page + 1}>${Array.from({ length: pages }, (_, i) => html`<i key=${i} class=${page === i ? 'pg-factory-filled' : ''}/>` )}</div>` : null;
+}
 function Head({ value }) {
   const eyes = html`<g fill=${trim}><circle cx="49" cy="37" r="3"/><circle cx="71" cy="37" r="3"/></g><path d="M50 47Q60 55 70 47" fill="none"/>`;
   if (value === 'frog') return html`<g stroke=${trim} stroke-width="2.4" stroke-linecap="round"><ellipse cx="60" cy="43" rx="29" ry="21" fill="#8ac85d"/><circle cx="44" cy="24" r="11" fill="#8ac85d"/><circle cx="76" cy="24" r="11" fill="#8ac85d"/><g fill="#fff9e7"><circle cx="44" cy="24" r="7"/><circle cx="76" cy="24" r="7"/></g><g fill=${trim}><circle cx="45" cy="25" r="3"/><circle cx="75" cy="25" r="3"/></g><path d="M42 43Q60 61 78 43" fill="none"/><circle cx="36" cy="43" r="3" fill="#efb995" stroke="none"/><circle cx="84" cy="43" r="3" fill="#efb995" stroke="none"/></g>`;
@@ -46,33 +66,28 @@ function Character({ character, part, choice, className = '' }) {
   </svg>`;
 }
 function Progress({ view }) {
-  return html`<div class=${`pg-factory-progress ${view.scene.progress?.length > 12 ? 'pg-factory-crowd' : ''}`} aria-label="Design progress">
-    ${(view.scene.progress ?? []).map(({ id, count }) => html`<div class="pg-factory-maker" key=${id} data-factory-maker=${id}><${Person} p=${byId(view)(id)}/><span class="pg-factory-dots" aria-label=${`${count} of 3 chosen`}>${FACTORY_PARTS.map((part, i) => html`<i key=${part} class=${count > i ? 'pg-factory-filled' : ''}>${count > i ? '✓' : EMOJI[part]}</i>`)}</span></div>`)}
-  </div>`;
+  const all = view.scene.progress ?? [];
+  const pages = all.length > 24 ? Math.ceil(all.length / 12) : 1;
+  const page = useScenePage(view.scene, view.sceneId, pages, true);
+  const progress = pages > 1 ? all.slice(page * 12, page * 12 + 12) : all;
+  return html`<div class="pg-factory-progress-board"><div class=${`pg-factory-progress ${all.length > 12 ? 'pg-factory-crowd' : ''}`} aria-label="Design progress">
+    ${progress.map(({ id, count }) => html`<div class="pg-factory-maker" key=${id} data-factory-maker=${id}><${Person} p=${byId(view)(id)}/><span class="pg-factory-dots" aria-label=${`${count} of 3 chosen`}>${FACTORY_PARTS.map((part, i) => html`<i key=${part} class=${count > i ? 'pg-factory-filled' : ''}>${count > i ? '✓' : EMOJI[part]}</i>`)}</span></div>`)}
+  </div><${Pages} page=${page} pages=${pages}/></div>`;
 }
 function Machine() {
   return html`<div class="pg-factory-machine" aria-hidden="true"><div class="pg-factory-chimney">✦</div><div class="pg-factory-machine-top"><span>❄</span><span>🎅</span><span>❄</span></div><div class="pg-factory-windows">${FACTORY_PARTS.map((part, i) => html`<div key=${part} style=${{ '--pg-factory-i': i }}><span>${EMOJI[part]}</span><b>?</b></div>`)}</div><div class="pg-factory-belt"><i/><i/><i/><i/><i/><i/><i/></div><div class="pg-factory-legs"><span/><span/></div></div>`;
 }
 function Parade({ view }) {
   const s = view.scene;
-  const [offset, setOffset] = useState(0);
-  const pages = Math.ceil((s.characters?.length ?? 0) / 6);
-  useEffect(() => {
-    const syncPage = () => {
-      const remaining = s.paused ? s.remainingMs : Math.max(0, (s.endsAt ?? serverNow()) - serverNow());
-      const elapsed = Math.max(0, (s.durationMs ?? 10_000) - remaining);
-      const pageDuration = (s.durationMs ?? 10_000) / Math.max(1, pages);
-      setOffset(pages > 1 ? Math.min(pages - 1, Math.floor(elapsed / pageDuration)) : 0);
-    };
-    syncPage();
-    if (pages <= 1 || s.phase !== 'parade' || s.paused) return;
-    const timer = setInterval(syncPage, 200);
-    return () => clearInterval(timer);
-  }, [view.sceneId, pages, s.phase, s.paused]);
-  const characters = s.phase === 'parade' && pages > 1 ? s.characters.slice(offset * 6, offset * 6 + 6) : s.characters;
+  const large = (s.characters?.length ?? 0) > 24;
+  const all = large && s.phase === 'roundEnd' ? (s.characters ?? []).filter(character => s.winners?.includes(character.id)) : s.characters ?? [];
+  const paged = s.phase === 'parade' || large;
+  const pages = paged ? Math.max(1, Math.ceil(all.length / 6)) : 1;
+  const offset = useScenePage(s, view.sceneId, pages, s.phase === 'vote');
+  const characters = pages > 1 ? all.slice(offset * 6, offset * 6 + 6) : all;
   return html`<div class=${`pg-factory-parade pg-factory-${s.phase} ${characters?.length > 12 ? 'pg-factory-many' : ''}`} data-factory-phase=${s.phase}>
     <div class="pg-factory-spotlights" aria-hidden="true">✦ <span>${s.phase === 'roundEnd' ? '♥' : s.phase === 'vote' ? '♡' : '🎪'}</span> ✦</div>
-    <div class="pg-factory-gallery" style=${{ '--pg-factory-n': characters?.length ?? 1, '--pg-factory-cols': Math.min(characters?.length ?? 1, 6) }}>
+    <div class="pg-factory-gallery" style=${{ '--pg-factory-n': characters?.length ?? 1, '--pg-factory-cols': Math.max(1, Math.min(characters?.length ?? 1, 6)) }}>
       ${(characters ?? []).map((character, i) => {
         const won = s.winners?.includes(character.id);
         return html`<article key=${character.id} class=${`pg-factory-card ${won ? 'pg-factory-winner' : ''} ${!character.complete ? 'pg-factory-unfinished' : ''}`} style=${{ '--pg-factory-i': i }} data-factory-character=${character.id}>
@@ -84,7 +99,7 @@ function Parade({ view }) {
     </div>
     ${s.phase === 'roundEnd' && html`<div class="pg-factory-earned" role="status">${Object.keys(s.gains ?? {}).length ? html`<span>♥ → ⭐ <b>+100</b></span>` : html`<span>🧩 → 🔄</span>`}</div>`}
     ${s.phase === 'vote' && html`<div class="pg-factory-voting-cue" aria-label="Choose your favourite on your phone">📱 ♡ <span>${s.voteCount ?? 0}/${s.roster?.length ?? view.players.length}</span></div>`}
-    ${s.phase === 'parade' && pages > 1 && html`<div class="pg-factory-pages" aria-label=${`Page ${offset + 1} of ${pages}`}>${Array.from({ length: pages }, (_, i) => html`<i key=${i} class=${offset === i ? 'pg-factory-filled' : ''}/>` )}</div>`}
+    <${Pages} page=${offset} pages=${pages}/>
   </div>`;
 }
 export function FactoryTV({ view }) {
@@ -93,6 +108,12 @@ export function FactoryTV({ view }) {
 }
 export function FactoryPhone({ view, send }) {
   const s = view.scene;
+  const [votePage, setVotePage] = useState(0);
+  useEffect(() => setVotePage(0), [view.sceneId]);
+  const votePages = (s.characters?.length ?? 0) > 24 ? Math.ceil(s.characters.length / 6) : 1;
+  const page = Math.min(votePages - 1, votePage);
+  const voteCharacters = votePages > 1 ? s.characters.slice(page * 6, page * 6 + 6) : s.characters ?? [];
+
   if (s.phase === 'design') {
     if (!s.part) return html`<div class="pg-factory-phone pg-factory-done" data-factory-phase="waiting"><${Machine}/><div class="pg-factory-ready" role="status" aria-label="Your three choices are ready">✓ ✓ ✓</div><div class="pg-factory-look" aria-label="Watch the big screen">👀 📺</div></div>`;
     const part = s.part;
@@ -105,8 +126,8 @@ export function FactoryPhone({ view, send }) {
     </div>`;
   }
   if (s.phase === 'vote') return html`<div class="pg-factory-phone" data-factory-phase="vote"><div class="pg-factory-heart-cue" aria-label=${s.voted ? 'Your heart is sent' : 'Give a heart to your favourite'}>${s.voted ? '♥ ✓' : '♡ 👆'}</div><div class="pg-factory-vote-grid">
-    ${(s.characters ?? []).map((character, index) => html`<button type="button" key=${character.id} class=${`pg-factory-vote-card ${s.myVote === character.id ? 'pg-factory-selected' : ''}`} aria-label=${`Vote for character ${index + 1}`} aria-pressed=${s.myVote === character.id} disabled=${s.voted || !character.complete} data-factory-vote=${character.id} onClick=${() => send({ choice: character.id })}><span class="pg-factory-badge">${index + 1}</span><${Character} character=${character}/><span class="pg-factory-vote-heart">${s.myVote === character.id ? '♥' : !character.complete ? '🧩' : '♡'}</span></button>`)}
-    </div></div>`;
+    ${voteCharacters.map(character => { const index = s.characters.indexOf(character); return html`<button type="button" key=${character.id} class=${`pg-factory-vote-card ${s.myVote === character.id ? 'pg-factory-selected' : ''}`} aria-label=${`Vote for character ${index + 1}`} aria-pressed=${s.myVote === character.id} disabled=${s.voted || !character.complete || s.paused} data-factory-vote=${character.id} onClick=${() => send({ choice: character.id })}><span class="pg-factory-badge">${index + 1}</span><${Character} character=${character}/><span class="pg-factory-vote-heart">${s.myVote === character.id ? '♥' : !character.complete ? '🧩' : '♡'}</span></button>`; })}
+    </div>${votePages > 1 && html`<div class="pg-factory-vote-nav"><button type="button" aria-label="Previous characters" disabled=${page === 0} onClick=${() => setVotePage(page - 1)}>←</button><${Pages} page=${page} pages=${votePages}/><button type="button" aria-label="Next characters" disabled=${page === votePages - 1} onClick=${() => setVotePage(page + 1)}>→</button></div>`}</div>`;
   if (s.phase === 'roundEnd') {
     const myGain = s.gains?.[view.me?.id] ?? 0;
     const winners = (s.characters ?? []).filter(character => s.winners?.includes(character.id));

@@ -1,5 +1,5 @@
 import { html, useLayoutEffect, useEffect, useRef, useState } from '/vendor/preact.js';
-import { Timer, Person, Knit, Steps, ModePicker, byId } from '/shared.js';
+import { Timer, Person, Knit, Steps, ModePicker, byId, useTVPage } from '/shared.js';
 import { isPictureGame, PICTURE_GAMES } from '/picture-catalog.js';
 import { stopCues } from '/picture-audio.js';
 import { BoatTV, BoatPhone, BoatDemo } from '/picture-boat.js';
@@ -73,22 +73,29 @@ function Lesson({ view, phone, send, sound }) {
 function Scores({ view, phone }) {
   const { ranking, type } = view.scene;
   const who = byId(view);
+  const paged = !phone && ranking.length > 24;
+  const page = useTVPage(view, paged ? ranking : []);
+  const visible = paged ? page.items : ranking;
   const mine = ranking.find(row => row.id === view.me?.id);
   const leaders = ranking.filter(row => row.rank === 1 && row.points > 0);
   const winners = leaders.length === 1 ? who(leaders[0].id).name + ' wins!'
     : leaders.length && leaders.length === ranking.length ? 'Everyone wins!'
     : leaders.length ? 'A tie for first!' : 'Round complete';
-  return html`<main class=${phone ? 'screen pg-scores' : 'pg-scores'} data-game=${type} data-phase="results">
+  return html`<main class=${phone ? 'screen pg-scores' : `pg-scores${paged ? ' pg-scores-paged' : ''}`} data-game=${type} data-phase="results">
     <div class="pg-medal">
       <${Knit} name=${leaders.length ? 'star' : PICTURE_GAMES[type].icon} color="#E8B23A" />
       <p>${PICTURE_GAMES[type].title}</p>
       <h1>${winners}</h1>
-      ${mine && html`<p class="pg-earned">+${mine.points} this game · ${view.me.score} total</p>`}
+      ${mine && html`<p class="pg-earned">+${mine.points} this game · ${view.me.score} total${ranking.length > 24 ? ` · Place ${mine.rank}` : ''}</p>`}
     </div>
     <section class="patch pg-board">
       <h2>Points this game</h2>
+      ${paged && html`<p class="pg-page-count" data-picture-page=${page.page + 1} aria-label=${`Players ${page.start + 1} to ${page.start + visible.length} of ${ranking.length}; page ${page.page + 1} of ${page.pages}`}>
+        <span>${page.start + 1}–${page.start + visible.length} / ${ranking.length}</span>
+        <span aria-hidden="true">${Array.from({ length: page.pages }, (_, index) => html`<i class=${index === page.page ? 'pg-page-active' : ''}></i>`)}</span>
+      </p>`}
       <ol class=${ranking.length > 12 ? 'pg-long' : ranking.length > 6 ? 'pg-wide' : ''}>
-        ${ranking.map(row => html`<li key=${row.id} class=${row.id === view.me?.id ? 'pg-mine' : ''}>
+        ${visible.map(row => html`<li key=${row.id} data-player=${row.id} class=${row.id === view.me?.id ? 'pg-mine' : ''}>
           <span>${row.points > 0 ? row.rank : '·'}</span>
           <${Person} p=${who(row.id)} /><b>+${row.points}</b>
         </li>`)}

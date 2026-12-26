@@ -1,7 +1,7 @@
 // Big-screen views for the two swiping games.
 import { html, useState, useEffect, useRef } from '/vendor/preact.js';
 import { knitCanvas, knitField } from '/knit.js';
-import { serverNow, Timer, Knit, Person, byId, list } from '/shared.js';
+import { serverNow, Timer, Knit, Person, byId, list, useTVPage } from '/shared.js';
 import { live, Count } from '/arena-tv.js';
 import { flyPresents } from '/presents.js';
 import { FIELD, targetX } from '/flight.js';
@@ -10,13 +10,20 @@ import { sfx } from '/sound.js';
 const leaders = (scores) => { const top = Math.max(0, ...Object.values(scores)); return top ? Object.keys(scores).filter((id) => scores[id] === top) : []; };
 const inFront = (scores, who) => { const ids = leaders(scores); return !ids.length ? 'Nobody has a point yet' : ids.length > 3 ? `${ids.length} people share the lead` : `${list(ids.map((id) => who(id).name))} ${ids.length > 1 ? 'are' : 'is'} in front`; };
 
+// Stable scene timing keeps the same automatic roster page on every TV.
+const useSwipePage = (view, items, size = 12) => ({ ...useTVPage(view, items, size, 6500), size });
+const PageNote = ({ page, pages, count }) => html`<p class="swipe-page">${count} players · Page ${page + 1} of ${pages} · Changes automatically</p>`;
+
 function Results({ view, icon, title, line, small }) {
   const who = byId(view);
   const { ranking } = view.scene;
+  const large = ranking.length > 24;
+  const paging = useSwipePage(view, large ? ranking : []);
+  const shown = large ? ranking.slice(paging.page * paging.size, (paging.page + 1) * paging.size) : ranking;
   const best = ranking.filter((r) => r.place === 1 && r.score);
   useEffect(() => sfx.reveal(), []);
-  return html`<main class="split"><div class="shout"><${Knit} name=${best.length === 1 ? who(best[0].id).motif : icon} color="#F7ECD6" cls="hero" /><h1>${!best.length ? 'Nobody scored' : best.length > 1 ? `${list(best.slice(0, 3).map((r) => who(r.id).name))} tie` : title(who(best[0].id).name)}</h1><p>${best.length ? line(best[0]) : 'Better luck next time.'}</p></div>
-    <section class="patch"><ol class=${`ranking ${ranking.length > 12 ? 'many' : ''}`}>${ranking.map((r) => html`<li key=${r.id} style=${`counter-set:r ${r.place}`}><${Person} p=${who(r.id)} /><small>${small(r)}</small><b>+${r.points}</b></li>`)}</ol></section></main>`;
+  return html`<main class=${`split swipe-results ${large ? 'large' : ''}`}><div class="shout"><${Knit} name=${best.length === 1 ? who(best[0].id).motif : icon} color="#F7ECD6" cls="hero" /><h1>${!best.length ? 'Nobody scored' : large && best.length > 3 ? `${best.length} people tie for first` : best.length > 1 ? `${list(best.slice(0, 3).map((r) => who(r.id).name))} tie` : title(who(best[0].id).name)}</h1><p>${best.length ? line(best[0]) : 'Better luck next time.'}</p></div>
+    <section class="patch">${large && html`<${PageNote} ...${paging} count=${ranking.length} /><p class="swipe-result-key">Game points / Party points</p>`}<ol class=${`ranking ${ranking.length > 12 ? 'many' : ''}`}>${shown.map((r) => html`<li key=${r.id} style=${`counter-set:r ${r.place}`}><${Person} p=${who(r.id)} /><small>${small(r)}</small>${large && html`<span class="swipe-result-score">${r.score}</span>`}<b>+${r.points}</b></li>`)}</ol></section></main>`;
 }
 
 // ---- Present Slice ----
@@ -59,14 +66,18 @@ export function Slice({ view }) {
     const id = setInterval(sort, 1000);
     return () => clearInterval(id);
   }, [view.sceneId]);
-  const ranks = new Map((order.length === latest.current.length ? order : latest.current).map((id, i) => [id, i]));
+  const large = Object.keys(scores).length > 24;
+  const paging = useSwipePage(view, large ? Object.keys(scores) : []);
+  const all = order.length === latest.current.length ? order : latest.current;
+  const shown = large ? all.slice(paging.page * paging.size, (paging.page + 1) * paging.size) : Object.keys(scores);
+  const ranks = new Map((large ? shown : all).map((id, i) => [id, i]));
   const top = Math.max(12, ...Object.values(scores));
-  const cols = ranks.size > 12 ? 2 : 1;
-  const rows = Math.max(cols === 1 ? 6 : 1, Math.ceil(ranks.size / cols));
+  const cols = large || ranks.size > 12 ? 2 : 1;
+  const rows = large ? 6 : Math.max(cols === 1 ? 6 : 1, Math.ceil(ranks.size / cols));
   const title = s.phase === 'countdown' ? (s.round === 1 ? 'Blades ready' : 'Faster this time') : s.phase === 'roundend' ? inFront(scores, who) : 'Dodge the coal';
-  return html`<main class="slice"><div class="flight">${s.phase === 'play' ? html`<canvas ref=${canvas} key=${s.round}></canvas>` : html`<${Knit} name="sliced" color="#F7ECD6" />`}</div>
-    <section><header><p class="kicker">Round ${s.round} of ${s.rounds}</p><h1>${title}</h1></header>
-      <ul class=${`blades ${cols > 1 ? 'two' : ''}`} style=${`--rows:${rows}`}>${Object.keys(scores).map((id) => html`<li key=${id} class=${performance.now() - (iced[id] ?? -9999) < 900 ? 'iced' : ''} style=${`transform:translate(${Math.floor(ranks.get(id) / rows) * 100}%, ${(ranks.get(id) % rows) * 100}%)`}>
+  return html`<main class=${`slice ${large ? 'large' : ''}`}><div class="flight">${s.phase === 'play' ? html`<canvas ref=${canvas} key=${s.round}></canvas>` : html`<${Knit} name="sliced" color="#F7ECD6" />`}</div>
+    <section><header><p class="kicker">Round ${s.round} of ${s.rounds}</p><h1>${title}</h1>${large && html`<${PageNote} ...${paging} count=${Object.keys(scores).length} />`}</header>
+      <ul class=${`blades ${cols > 1 ? 'two' : ''}`} style=${`--rows:${rows}`}>${shown.map((id) => html`<li key=${id} class=${performance.now() - (iced[id] ?? -9999) < 900 ? 'iced' : ''} style=${`transform:translate(${Math.floor(ranks.get(id) / rows) * 100}%, ${(ranks.get(id) % rows) * 100}%)`}>
         <${Person} p=${who(id)} /><span class="bar"><i style=${`transform:translateX(${(scores[id] / top - 1) * 100}%);background:${who(id).color}`}></i></span><b>${scores[id]}</b></li>`)}</ul></section>
     ${s.phase !== 'roundend' && html`<${Timer} endsAt=${s.endsAt} />`}</main>`;
 }
@@ -174,13 +185,13 @@ function drawGallery(canvas, world) {
     ctx.scale(scale, scale);
     const fade = (all, rate, each) => { for (let i = all.length - 1; i >= 0; i--) { const it = all[i]; it.life -= dt * rate; if (it.life <= 0) all.splice(i, 1); else each(it); } };
     fade(falling, 1.7, (it) => { it.vy += 900 * dt; it.x += it.vx * dt; it.y += it.vy * dt; it.turn += dt * 5 * Math.sign(it.vx); });
-    const spots = Object.entries(world.spots);
+    const spots = world.lanes ? world.lanes.map((lane, i) => [`lane${i}`, lane.x]) : Object.entries(world.spots);
     const gap = spots.length > 1 ? Math.min(200, 1400 / (spots.length - 1)) : 200;
     const r = Math.min(34, gap * 0.42);
     const lead = new Set(leaders(world.scores));
     ctx.textAlign = 'center'; ctx.lineJoin = 'round';
     for (const [id, x] of spots) {
-      const p = world.who(id);
+      const p = world.lanes ? world.lanes[Number(id.slice(4))] : world.who(id);
       if (!badges.has(id)) badges.set(id, knitCanvas(p.motif, p.color, Math.max(1, (r * 1.4 * scale) / 11)));
       const sprite = badges.get(id);
       const hop = Math.max(0, 1 - (now - (hops.get(id) ?? -9999)) / 300);
@@ -188,6 +199,7 @@ function drawGallery(canvas, world) {
       ctx.fillStyle = '#FFFBF2'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
       ctx.lineWidth = lead.has(id) ? 8 : 5; ctx.strokeStyle = lead.has(id) ? '#E8B23A' : p.color; ctx.stroke();
       const s = r * 1.32; ctx.drawImage(sprite, x - s / 2, y - (s * sprite.height) / sprite.width / 2, s, (s * sprite.height) / sprite.width);
+      if (world.lanes) continue;
       const names = spots.length <= 10;
       if (names) { ctx.font = '700 21px Body, sans-serif'; ctx.fillStyle = '#2A1518'; ctx.fillText(p.name, x, 859, gap - 10); }
       ctx.font = `400 ${names ? 25 : 27}px Display, sans-serif`; ctx.fillStyle = '#8E1F2F'; ctx.fillText(world.scores[id] ?? 0, x, names ? 887 : 870, gap - 4);
@@ -215,20 +227,26 @@ export function Flick({ view }) {
   const s = view.scene;
   const who = byId(view);
   const canvas = useRef();
+  const [scores, setScores] = useState(s.scores);
+  const ids = Object.keys(scores);
+  const paging = useSwipePage(view, s.lanes ? ids : [], 10);
+  const shown = ids.slice(paging.page * paging.size, (paging.page + 1) * paging.size);
   const world = useRef({ spots: s.spots, scores: s.scores }).current;
   world.who = who;
   world.spots = s.spots;
+  world.lanes = s.lanes;
   world.time = () => (s.startAt ? serverNow() - s.startAt : 0);
-  useEffect(() => { world.scores = s.scores; }, [view.sceneId]);
+  useEffect(() => { world.scores = s.scores; setScores(s.scores); }, [view.sceneId]);
   useEffect(() => {
     const stop = drawGallery(canvas.current, world);
     world.take(s.state);
-    live.tick = (tick) => { world.scores = tick.p; world.take(tick); };
+    live.tick = (tick) => { world.scores = tick.p; if (world.lanes) setScores(tick.p); world.take(tick); };
     return () => { live.tick = () => {}; stop(); };
   }, [s.round]);
   useEffect(() => { if (s.phase === 'roundend') sfx.reveal(); if (s.phase === 'play') sfx.go(); }, [s.phase]);
-  return html`<main class="flick"><header><b>Round ${s.round} of ${s.rounds}</b><b>${s.phase === 'countdown' ? 'Find yourself' : s.phase === 'play' ? 'Flick from your phone' : ''}</b></header>
+  return html`<main class=${`flick ${s.lanes ? 'large' : ''}`}><header><b>Round ${s.round} of ${s.rounds}</b><b>${s.phase === 'countdown' ? 'Find yourself' : s.phase === 'play' ? 'Flick from your phone' : ''}</b></header>
     <canvas ref=${canvas}></canvas>
+    ${s.lanes && html`<section class="swipe-gallery-scores"><${PageNote} ...${paging} count=${ids.length} /><ul>${shown.map((id) => html`<li key=${id}><${Person} p=${who(id)} /><b>${scores[id]}</b></li>`)}</ul></section>`}
     ${s.phase === 'play' && html`<${Timer} endsAt=${s.stopAt} />`}
     ${s.phase === 'countdown' && html`<${Count} endsAt=${s.endsAt} />`}
     ${s.phase === 'roundend' && html`<div class="banner"><h1>${inFront(s.scores, who)}</h1>${leaders(s.scores)[0] && html`<p>${s.scores[leaders(s.scores)[0]]} points</p>`}</div>`}</main>`;

@@ -1,7 +1,7 @@
 import { html, useEffect, useState } from '/vendor/preact.js';
 import { byId, Person, Knit, useSeconds, serverNow } from '/shared.js';
 import { speak, hush, sfx, drum, soundOn } from '/sound.js';
-import { WHISPERS_MODES, WHISPERS_REACTIONS } from '/whispers-rules.js';
+import { WHISPERS_MODES, WHISPERS_REACTIONS, whisperPage } from '/whispers-rules.js';
 import { AnimatedDrawing, MemoryButton, whisperArtUrl } from '/whispers-memory.js';
 
 const STEP = { author: 'Start a story', draw: 'Everybody draw!', guess: 'What is that drawing?' };
@@ -46,15 +46,31 @@ function Reactions({items=[] ,players}) {
   useEffect(()=>{if(!items.length)return;setNow(serverNow());const id=setInterval(()=>setNow(serverNow()),300);return()=>clearInterval(id);},[items]);
   return html`<div class="whispers-reactions" aria-live="polite">${items.filter(r=>now-r.at<4500).slice(-6).map(r=>html`<span key=${`${r.id}-${r.at}`}><i>${WHISPERS_REACTIONS[r.kind]?.icon ?? '😂'}</i><b>${players.find(p=>p.id===r.id)?.name??'Family'}</b></span>`)}</div>`;
 }
+function useCrowdPage(items, s, size) {
+  const [now, setNow] = useState(serverNow);
+  const large = (s.count ?? s.players?.length ?? items.length) > 24 || items.length > 24;
+  useEffect(() => {
+    if (!large) return;
+    setNow(serverNow());
+    const timer = setInterval(() => setNow(serverNow()), 500);
+    return () => clearInterval(timer);
+  }, [large, s.pageStartedAt]);
+  return large ? whisperPage(items, now, s.pageStartedAt ?? 0, size)
+    : { items, page: 0, pages: 1, first: 1, last: items.length };
+}
+function PageNote({ page, label = 'Players' }) {
+  return page.pages > 1 && html`<span class="whispers-page-note">${label} ${page.first}–${page.last} · Page ${page.page + 1} of ${page.pages} · changes every 8 seconds</span>`;
+}
 function Progress({view}) {
   const s=view.scene,who=byId(view);
+  const page=useCrowdPage(s.progress??[],s,12);
   const done=s.completed??(s.progress??[]).filter(p=>p.done).length;
   return html`<main class="whispers-tv whispers-progress">
     <header class="whispers-top"><div><p class="kicker">Christmas Whispers · ${WHISPERS_MODES[s.mode].title}</p><h1>${STEP[s.phase]??'Pass the story'}</h1></div><${Clock} s=${s}/></header>
     <div class="whispers-work"><section class="whispers-work-intro"><div class="whispers-paper-stack"><span>${s.phase==='draw'?'🎨':s.phase==='guess'?'💭':'✍️'}</span><i>?</i></div><p class="whispers-step">Step ${(s.step??0)+1} of ${s.steps??5}</p><h2>${s.phase==='author'?'A little idea. A lot of Christmas chaos.':s.phase==='draw'?'Great art is optional. Funny art is welcome.':'Trust your eyes. Write what you see.'}</h2><p>Keep your phone private. The surprise comes at the end!</p></section>
     <section class="patch whispers-ready"><div><h2>${done} of ${s.count??s.progress?.length??0} finished</h2><span class="whispers-meter"><i style=${`width:${done/Math.max(1,s.count??s.progress?.length??1)*100}%`}></i></span></div>
-      <ul class=${(s.progress?.length??0)>8?'whispers-many':''}>${(s.progress??[]).map(p=>html`<li key=${p.id} class=${p.done?'is-ready':''}><${Person} p=${who(p.id)}/><span>${p.done?'✓ Ready':!p.connected?'Reconnecting':s.phase==='draw'?'Drawing…':'Thinking…'}</span></li>`)}</ul>
-    </section></div><p class="whispers-footnote">${s.paused?'Timer paused. Take your time.':'The next step starts when everyone finishes.'}</p>
+      <ul class=${(s.progress?.length??0)>8?'whispers-many':''}>${page.items.map(p=>html`<li key=${p.id} class=${p.done?'is-ready':''}><${Person} p=${who(p.id)}/><span>${p.done?'✓ Ready':!p.connected?'Reconnecting':s.phase==='draw'?'Drawing…':'Thinking…'}</span></li>`)}</ul>
+    <${PageNote} page=${page}/></section></div><p class="whispers-footnote">${s.paused?'Timer paused. Take your time.':'The next step starts when everyone finishes.'}</p>
   </main>`;
 }
 function Reveal({view,sound}) {
@@ -88,19 +104,21 @@ function storyArt(entry, room) {
 }
 function Voting({view}) {
   const s=view.scene, entries=s.entries??[];
-  return html`<main class=${`whispers-tv whispers-voting ${entries.length>12?'whispers-vote-many':entries.length>5?'whispers-vote-medium':''}`}>
+  const page=useCrowdPage(entries,s,8);
+  return html`<main class=${`whispers-tv whispers-voting ${entries.length>24?'whispers-vote-paged':entries.length>12?'whispers-vote-many':entries.length>5?'whispers-vote-medium':''}`}>
     <header class="whispers-top"><div><p class="kicker">Christmas Whispers · One family favorite</p><h1>Which story was funniest?</h1></div><div class="whispers-ballot-count" aria-live="polite"><b>${s.voted??0} / ${s.voters??0}</b><span>players ready</span></div><${Clock} s=${s}/></header>
     <p class="whispers-vote-explain">Tap one story on your phone. Each vote adds ${s.votePoints??50} points to its starter.</p>
-    <ol class="whispers-story-choices">${entries.map(entry=>html`<li class="patch whispers-story-choice" key=${entry.id}>
+    <ol class="whispers-story-choices">${page.items.map(entry=>html`<li class="patch whispers-story-choice" key=${entry.id}>
       <b class="whispers-story-number">${entry.number}</b>
       ${entry.art?html`<img src=${storyArt(entry,view.roomCode)} alt=${`Drawing from story ${entry.number}`} />`:html`<span class="whispers-story-no-art" aria-hidden="true">💭</span>`}
       <div><h2>Story ${entry.number}</h2><p title=${entry.original}>${entry.original||'A family story'}</p><small title=${entry.final}>${entry.final||'A surprising finish'}</small></div>
     </li>`)}</ol>
-    <p class="whispers-footnote">Your vote is private. You can also skip.</p>
+    <p class="whispers-footnote"><${PageNote} page=${page} label="Stories"/> Your vote is private. You can also skip.</p>
   </main>`;
 }
 function Results({view,sound}) {
   const s=view.scene, who=byId(view), memories=s.memories??[], ranking=s.ranking??[];
+  const page=useCrowdPage(ranking,s,10);
   const firstFavorite=memories.findIndex(story=>(s.topStories??[]).includes(story.id));
   const [memory,setMemory]=useState(Math.max(0,firstFavorite));
   const selected=memories[memory]??memories[0];
@@ -108,16 +126,16 @@ function Results({view,sound}) {
   const topCount=s.topStories?.length??0;
   const favorite=selected&&(s.topStories??[]).includes(selected.id);
   useEffect(()=>{if(sound)sfx.reveal();},[sound]);
-  return html`<main class=${`whispers-tv whispers-results ${ranking.length>5?'whispers-crowd':''} ${ranking.length>12?'whispers-packed':''}`}>
+  return html`<main class=${`whispers-tv whispers-results ${ranking.length>5?'whispers-crowd':''} ${ranking.length>24?'whispers-score-paged':ranking.length>12?'whispers-packed':''}`}>
     <header class="whispers-top"><div><p class="kicker">Christmas Whispers</p><h1>Final scores</h1></div><p class="whispers-results-note">${s.votePoints??50} points per finished turn or vote received</p></header>
     <div class="whispers-results-body">
       <section class="patch whispers-score-panel"><header><h2>This game</h2><p>Points</p></header>
-        <ol>${ranking.map(r=>html`<li key=${r.id} class=${r.rank===1?'whispers-rank-first':''}>
+        <ol>${page.items.map(r=>html`<li key=${r.id} class=${r.rank===1?'whispers-rank-first':''}>
           <b class="whispers-rank" aria-label=${`Rank ${r.rank}`}>${r.rank}</b>
           <div class="whispers-player-total"><${Person} p=${who(r.id)}/></div>
           <strong class="whispers-total" aria-label=${`${r.points} points`}>${r.points}</strong>
         </li>`)}</ol>
-      </section>
+        <${PageNote} page=${page}/></section>
       <section class="whispers-favorite"><div class="whispers-favorite-heading"><span aria-hidden="true">${favorite?'🏆':'📖'}</span><div><h2>${!s.voteCount||!favorite?'Family memory':topCount>1?`${topCount} stories tied for funniest`:'Funniest story'}</h2><p>${selected?`${who(selected.owner).name}’s story`:'The whole family helped'}</p></div></div>
         ${selected&&html`<div class="patch whispers-favorite-card">
           ${drawing?html`<img src=${storyArt({art:drawing.art},view.roomCode)} alt="A drawing from the selected family story"/>`:html`<span class="whispers-favorite-no-art" aria-hidden="true">💭</span>`}

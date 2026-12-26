@@ -7,9 +7,12 @@ const REVEAL_MS = pace(3000);
 export const joes = {
   startJoes() {
     const roster = this.online().map((p) => p.id);
-    const order = [...shuffle(roster), ...shuffle(roster)];
+    const first = shuffle(roster), second = shuffle(roster);
+    // Two complete passes give everyone one turn before anyone gets a second.
+    if (second[0] === first.at(-1)) second.push(second.shift());
+    const order = [...first, ...second];
     const records = new Map(roster.map((id) => [id, { right: 0, points: 0 }]));
-    this.joesRound(1, { roster, order, records, usedQuestions: new Set(), rounds: order.length });
+    this.joesRound(1, { roster, order, records, usedQuestions: new Set(), questionsByPlayer: new Map(roster.map(id => [id, new Set()])), rounds: order.length });
   },
 
   joesRound(round, game = this.scene) {
@@ -17,18 +20,24 @@ export const joes = {
     if (here.length < 2) return this.joesResults(game);
     while (round <= game.rounds && !here.includes(game.order[round - 1])) round++;
     if (round > game.rounds) return this.joesResults(game);
-    let index = this.joesDeck.findIndex((item) => !game.usedQuestions.has(item.id));
+    const featured = game.order[round - 1];
+    const seen = game.questionsByPlayer.get(featured);
+    // Large parties need up to 100 turns from the existing 80-question bank.
+    // Exhaust a full cycle before reusing a prompt, never for the same person.
+    if (game.usedQuestions.size === WHO_KNOWS_THE_JOES.length) game.usedQuestions.clear();
+    const eligible = item => !game.usedQuestions.has(item.id) && !seen.has(item.id);
+    let index = this.joesDeck.findIndex(eligible);
     if (index < 0) {
       this.joesDeck = shuffle(WHO_KNOWS_THE_JOES);
-      index = this.joesDeck.findIndex((item) => !game.usedQuestions.has(item.id));
+      index = this.joesDeck.findIndex(eligible);
     }
     const [item] = this.joesDeck.splice(index, 1);
     game.usedQuestions.add(item.id);
-    const featured = game.order[round - 1];
+    seen.add(item.id);
     const featuredName = this.players.get(featured).name;
     this.go({
       type: 'joes', phase: 'play', round, rounds: game.rounds,
-      roster: game.roster, order: game.order, records: game.records, usedQuestions: game.usedQuestions,
+      roster: game.roster, order: game.order, records: game.records, usedQuestions: game.usedQuestions, questionsByPlayer: game.questionsByPlayer,
       featured, featuredName, questionId: item.id, category: item.category,
       question: item.q.replace('{name}', () => featuredName), choices: [...item.choices],
       participants: here, picks: new Map(), paused: false,

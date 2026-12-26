@@ -44,9 +44,9 @@ export const PICTURE_GAMES = {
     family: 'Start with five mittens', kids: 'Start with three mittens',
   },
   hunt: {
-    title: 'Two-Home Treasure Hunt', min: 2, icon: 'hunt',
-    blurb: 'Find the object together. Both homes can earn a bonus.',
-    steps: ['Pick the same house as the people beside you.', 'Find it or mime it. You can show it on a video call.', 'One check per home. Get a bonus when both are ready.'],
+    title: 'Family Treasure Hunt', min: 2, icon: 'hunt',
+    blurb: 'Find an object together. Up to ten homes can join.',
+    steps: ['Pick the same house as the people beside you.', 'Find it or mime it. You can show it on a video call.', 'One check per home. Earn a bonus when every home is ready.'],
     family: 'Five finds', kids: 'Four finds',
   },
 };

@@ -1,5 +1,5 @@
 import { html, useEffect, useRef, useState } from '/vendor/preact.js';
-import { byId, Person, serverNow, useSeconds } from '/shared.js';
+import { byId, Person, serverNow, useSeconds, useTVPage } from '/shared.js';
 import { sfx, speak, hush } from '/sound.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
@@ -85,10 +85,12 @@ function StatusEvents({ s, who }) {
 function Results({ view }) {
   const s = view.scene;
   const who = byId(view);
-  return html`<main class=${`rescue-tv rescue-results ${(s.ranking?.length ?? 0) > 12 ? 'rescue-crowd' : ''}`}>
+  const page = useTVPage(view, s.ranking ?? [], 12);
+  const large = s.ranking.length > 24;
+  return html`<main class=${`rescue-tv rescue-results ${(s.ranking?.length ?? 0) > 12 ? 'rescue-crowd' : ''} ${large ? 'rescue-large' : ''}`}>
     <header class="rescue-header"><div><p class="kicker">Save Santa! · Family mission report</p><h1>${s.win ? 'Christmas is saved!' : 'One more rescue?'}</h1></div><span class="rescue-result-icon" aria-hidden="true">${s.win ? '🏆' : '🛷'}</span></header>
     <div class="rescue-results-body"><section class="rescue-results-picture"><${Flight} health=${s.win ? 100 : 20} successful=${s.win}/><div class="rescue-result-message"><h2>${s.win ? 'Family Rescue Team' : 'A team worth cheering for'}</h2><p>${s.win ? 'The reindeer are ready. The route is set. Christmas delivery is back on!' : 'The sleigh needs a little more teamwork. Try again together!'}</p></div></section>
-      <section class="patch rescue-results-panel"><h2>Every helper counts</h2><ol class="rescue-scoreboard">${(s.ranking ?? []).map(row => html`<li key=${row.id}><${Person} p=${who(row.id)}/><small>${row.repairs} repairs</small><b>+${row.points}</b></li>`)}</ol><p>Teamwork earns points for everyone.</p></section>
+      <section class="patch rescue-results-panel"><h2>Every helper counts${large ? ` · ${page.page + 1}/${page.pages}` : ''}</h2><ol class="rescue-scoreboard">${(large ? page.items : s.ranking ?? []).map(row => html`<li key=${row.id}><${Person} p=${who(row.id)}/><small>${row.repairs} repairs</small><b>+${row.points}</b></li>`)}</ol><p>Teamwork earns points for everyone.</p></section>
     </div>
     <ul class="rescue-mission-report">${(s.missions ?? []).map(m=>html`<li key=${m.round}><span aria-hidden="true">${m.success ? '✓' : '↻'}</span><div><b>${m.title}</b><p>${m.completed} of ${m.goal} repairs</p></div></li>`)}</ul>
   </main>`;
@@ -98,6 +100,8 @@ function Results({ view }) {
 export function RescueTV({ view, sound }) {
   const s = view.scene;
   const who = byId(view);
+  const page = useTVPage(view, s.pods ?? [], 4);
+  const large = (s.roster?.length ?? 0) > 24;
   const previous = useRef({});
   const health = clamp(s.health ?? 100, 0, 100);
   const missionEnd = s.phase === 'missionEnd';
@@ -123,10 +127,10 @@ export function RescueTV({ view, sound }) {
     previousRevision.current = s.revision;
   }, [s.revision, sound]);
   if (s.phase === 'results') return html`<${Results} view=${view}/>`;
-  return html`<main class=${`rescue-tv rescue-${s.phase} ${health < 30 ? 'rescue-low' : ''} ${(s.roster?.length ?? 0) > 12 ? 'rescue-crowd' : ''}`}>
+  return html`<main class=${`rescue-tv rescue-${s.phase} ${health < 30 ? 'rescue-low' : ''} ${(s.roster?.length ?? 0) > 12 ? 'rescue-crowd' : ''} ${large ? 'rescue-large' : ''}`}>
     <header class="rescue-header"><div><p class="kicker">Save Santa! · Mission ${s.round ?? 1} of ${s.rounds ?? 3}${s.paused ? ' · Paused' : ''}</p><h1>${missionEnd ? report?.success ? 'Mission complete!' : 'Keep the sleigh flying!' : title}</h1></div>${!missionEnd && html`<${Timer} s=${s}/>`}</header>
     <section class="rescue-content"><div class="rescue-scene"><${Flight} health=${health} successful=${missionEnd && report?.success}/><div class="rescue-health"><div><span>Sleigh power</span><b>${health}%</b></div><progress value=${health} max="100" aria-label="Sleigh power"/><p>${missionEnd ? report?.success ? 'Every repair made a difference.' : 'Your family can try again together.' : s.paused ? 'Rescue paused. Take a breath together.' : health < 30 ? 'Santa is losing altitude! Keep talking!' : 'Read it. Shout it. Work together.'}</p></div></div>
-      <aside class="rescue-missions"><div class="rescue-goal"><h2>Your rescue crew</h2><b>${s.completed ?? 0} / ${s.goal ?? 0}</b><p>repairs this mission</p></div><div class="rescue-pods">${(s.pods ?? []).map((pod,i) => html`<section class="rescue-pod" key=${pod.id ?? i}><header><b>${pod.name ?? `Crew ${i+1}`}</b><span>${pod.completed ?? 0} / ${pod.goal ?? 0}</span></header><progress value=${pod.completed ?? 0} max=${pod.goal || 1} aria-label=${`${pod.name ?? 'Crew'} mission progress`}/><div>${(pod.ids ?? []).map(id=>html`<${Person} p=${who(id)} key=${id}/>` )}</div></section>` )}</div>
+      <aside class="rescue-missions"><div class="rescue-goal"><h2>Your rescue crew${large ? ` · ${page.page + 1}/${page.pages}` : ''}</h2><b>${s.completed ?? 0} / ${s.goal ?? 0}</b><p>repairs this mission</p></div><div class="rescue-pods">${(large ? page.items : s.pods ?? []).map((pod,i) => html`<section class="rescue-pod" key=${pod.id ?? i}><header><b>${pod.name ?? `Crew ${i+1}`}</b><span>${pod.completed ?? 0} / ${pod.goal ?? 0}</span></header><progress value=${pod.completed ?? 0} max=${pod.goal || 1} aria-label=${`${pod.name ?? 'Crew'} mission progress`}/><div>${(pod.ids ?? []).map(id=>html`<${Person} p=${who(id)} key=${id}/>` )}</div></section>` )}</div>
       <${StatusEvents} s=${s} who=${who}/></aside>
     </section>
     <footer class="rescue-footer"><span>${missionEnd ? 'Everyone wins together.' : 'Find your request on your phone. Ask a teammate to help.'}</span><b>${missionEnd ? report?.success ? '+100 points for everyone' : 'Try again together' : 'One family. One flying sleigh.'}</b></footer>

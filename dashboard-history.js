@@ -1,3 +1,4 @@
+import { MAX_PLAYERS } from './public/room-limits.js';
 import { scoreCodec } from './score-store.js';
 
 export const RETENTION_DAYS = 30;
@@ -47,7 +48,7 @@ export async function dashboardHistory({ store, secret, now = Date.now }) {
           if (!/^[0-9a-f]{32}$/.test(id)) throw Error();
           const data = codec(id).decode(value);
           if (!Number.isFinite(data.lastSeenAt) || !Array.isArray(data.players) ||
-              !Array.isArray(data.games) || data.players.length > 24 || data.games.length > 40 ||
+              !Array.isArray(data.games) || data.players.length > MAX_PLAYERS || data.games.length > 40 ||
               !Number.isSafeInteger(data.gamesStarted) || !(data.playMs === null || Number.isFinite(data.playMs)) ||
               !data.players.every(p => p && typeof p.name === 'string' && typeof p.seat === 'string' && Number.isFinite(p.score)) ||
               !data.games.every(g => g && typeof g.game === 'string' && Number.isFinite(g.startedAt) && Number.isFinite(g.playMs))) throw Error();

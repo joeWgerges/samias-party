@@ -1,5 +1,6 @@
 import { html, useState, useEffect } from '/vendor/preact.js';
 import { knit } from '/knit.js';
+import { applyViewUpdate } from '/room-state.js';
 import { PICTURE_GAMES } from '/picture-catalog.js';
 import { MODES, findMode } from '/modes.js';
 
@@ -114,7 +115,7 @@ export const RULES = {
   },
   charades: {
     title: 'Reverse Charades', icon: 'actor', blurb: 'Everyone acts. One person guesses.',
-    steps: ['One person guesses. Everyone else reads the word on their phone and acts it out together.', 'No talking and no sounds. Actors, tap Got it when they say the word.', 'You have 60 seconds to get as many as you can. Six or more players split into two teams.'],
+    steps: ['One person guesses. Everyone else reads the word on their phone and acts it out together.', 'No talking and no sounds. Actors, tap Got it when they say the word.', 'You have 60 seconds per turn. With six or more players, each team gets three turns.'],
   },
 };
 
@@ -155,7 +156,8 @@ export function connect(path, { onOpen, onMessage, onDenied, onNotFound, onStatu
     clearSync();
     joined = false;
     lastSync = -Infinity;
-    const socket = ws = new WebSocket(`${wsBase()}${path}`);
+    let previous;
+    const socket = ws = new WebSocket(`${wsBase()}${path}${path.includes('?') ? '&' : '?'}updates=1`);
     socket.onopen = () => {
       if (socket !== ws || stopped) return;
       retry = 0;
@@ -166,7 +168,14 @@ export function connect(path, { onOpen, onMessage, onDenied, onNotFound, onStatu
     };
     socket.onmessage = (e) => {
       if (socket !== ws || stopped) return;
-      const msg = JSON.parse(e.data);
+      let msg = JSON.parse(e.data);
+      if (msg.t === 'update') {
+        try {
+          msg = { t: 'view', view: applyViewUpdate(previous, msg), backup: msg.backup };
+        } catch { socket.close(); return; }
+      }
+      if (msg.t === 'view') previous = msg.view;
+      if (msg.t === 'bye' || msg.t === 'replaced' || msg.t === 'denied') previous = null;
       if (msg.t === 'sync') {
         if (joined && Number.isFinite(msg.now)) {
           clearTimeout(syncDeadline);
@@ -238,6 +247,32 @@ export function useSeconds(endsAt) {
   return endsAt ? secondsLeft(endsAt) : null;
 }
 
+// All TVs in a large room cycle through the same page. Rejoining an
+// existing scene picks up the current page without a new server broadcast.
+export function useTVPage(view, items, size = 12, intervalMs = 6000) {
+  const count = items?.length ?? 0;
+  if (count <= 24 && (view.players?.length ?? count) <= 24) size = Math.max(size, count);
+  const pages = Math.max(1, Math.ceil(count / size));
+  const epoch = view.scene?.displayFrom ?? 0;
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    if (pages <= 1) return;
+    let timer;
+    function schedule() {
+      const elapsed = Math.max(0, serverNow() - epoch);
+      timer = setTimeout(() => {
+        refresh(n => n + 1);
+        schedule();
+      }, intervalMs - elapsed % intervalMs + 10);
+    }
+    schedule();
+    return () => clearTimeout(timer);
+  }, [pages, epoch, intervalMs]);
+  const page = Math.floor(Math.max(0, serverNow() - epoch) / intervalMs) % pages;
+  const start = page * size;
+  return { page, pages, start, items: (items ?? []).slice(start, start + size) };
+}
+
 export const Timer = ({ endsAt }) => {
   const left = useSeconds(endsAt);
   return left === null ? null : html`<span class=${`timer ${left <= 5 ? 'low' : ''}`}>${left > 99 ? clock(left) : left}</span>`;
@@ -272,7 +307,7 @@ export const Tiles = ({ word = '', marks = '', cls = '' }) => html`<span class=$
 export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 export const ordinal = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 
-export const Art = ({ art, room, cls = '' }) => html`<img class=${`art ${cls}`} src=${apiUrl(room ? `/art/${room}/${art}.svg` : `/art/${art}.svg`)} alt="" draggable="false" />`;
+export const Art = ({ art, room, cls = '', lazy = false }) => html`<img loading=${lazy ? 'lazy' : 'eager'} class=${`art ${cls}`} src=${apiUrl(room ? `/art/${room}/${art}.svg` : `/art/${art}.svg`)} alt="" draggable="false" />`;
 
 
 let version;

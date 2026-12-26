@@ -23,7 +23,8 @@ function showCharacters(p) {
   const s = p.scene;
   const characters = plans(s.roster, s.choices);
   if (!characters.some(character => character.complete)) return finishRound(p, { ...s, characters });
-  p.pictureGo({ ...s, phase: 'parade', characters }, 10_000, 'Vote now');
+  const paradeMs = s.roster.length > 24 ? Math.ceil(characters.length / 6) * 4_000 : 10_000;
+  p.pictureGo({ ...s, phase: 'parade', characters }, paradeMs, 'Vote now');
 }
 function finishRound(p, s = p.scene) {
   if (s.phase === 'roundEnd' || s.phase === 'results') return;
@@ -41,7 +42,8 @@ function finishRound(p, s = p.scene) {
     gains[id] = 100;
     p.picturePoints(id, 100);
   }
-  p.pictureGo({ ...s, phase: 'roundEnd', winners, gains, counts: Object.fromEntries(counts), votes: new Map() }, 7_000, s.round < s.rounds ? 'Next creations' : 'See the winners');
+  const resultMs = s.roster.length > 24 ? Math.max(7_000, Math.ceil(Math.max(1, winners.length) / 6) * 3_000) : 7_000;
+  p.pictureGo({ ...s, phase: 'roundEnd', winners, gains, counts: Object.fromEntries(counts), votes: new Map() }, resultMs, s.round < s.rounds ? 'Next creations' : 'See the winners');
 }
 export const factoryGame = {
   start(p, mode = 'family') {
@@ -51,7 +53,11 @@ export const factoryGame = {
     const s = p.scene;
     if (s.type !== 'factory' || s.paused) return;
     if (s.phase === 'design') return showCharacters(p);
-    if (s.phase === 'parade') return p.pictureGo({ ...s, phase: 'vote' }, s.mode === 'kids' ? 35_000 : 25_000, 'Close the vote');
+    if (s.phase === 'parade') {
+      const baseMs = s.mode === 'kids' ? 35_000 : 25_000;
+      const voteMs = s.roster.length > 24 ? Math.max(baseMs, Math.ceil(s.characters.length / 6) * 6_000) : baseMs;
+      return p.pictureGo({ ...s, phase: 'vote' }, voteMs, 'Close the vote');
+    }
     if (s.phase === 'vote') return finishRound(p);
     if (s.phase === 'roundEnd') return s.round >= s.rounds ? p.pictureFinish() : startRound(p, s.mode, s.round + 1, s.rounds);
   },

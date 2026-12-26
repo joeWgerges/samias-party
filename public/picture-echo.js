@@ -90,6 +90,8 @@ function RoundResult({ view, phone = false }) {
   const s = view.scene;
   const isLeader = view.me?.id === s.leader;
   const points = s.gains?.[view.me?.id] ?? 0;
+  const followers = (s.resultRows ?? []).filter(row => !row.leader);
+  const crowd = (s.resultRows?.length ?? 0) > 24;
   return html`<div class=${`pg-echo-result ${phone ? 'pg-echo-result-phone' : ''}`} data-echo-result>
     <div class="pg-echo-result-mark" aria-hidden="true">${s.skipped ? '💤' : s.perfect ? '🌟' : '🎶'}</div>
     <p class="pg-echo-caption">${s.skipped ? 'A new leader next!' : s.perfect ? 'Perfect family echo!' : 'Here’s the tune!'}</p>
@@ -98,7 +100,12 @@ function RoundResult({ view, phone = false }) {
       ${isLeader ? html`<span aria-label="You led the tune">🌟</span>` : html`<${Slots} length=${s.length} pattern=${s.grade?.answer ?? []} matches=${s.grade?.matches} compact />`}
       <strong class="pg-echo-points">+${points}</strong>
     </div>`}
-    ${!phone && !s.skipped && html`<div class=${`pg-echo-chorus ${(s.resultRows?.length ?? 0) > 12 ? 'pg-echo-chorus-many' : ''}`}>
+    ${!phone && !s.skipped && crowd && html`<div class="pg-echo-crowd" data-echo-crowd>
+      <div aria-label=${`${followers.filter(row => row.perfect).length} of ${followers.length} perfect echoes`}><span aria-hidden="true">⭐</span><strong>${followers.filter(row => row.perfect).length}<small> / ${followers.length}</small></strong></div>
+      <div aria-label=${`${followers.filter(row => row.answered).length} of ${followers.length} echoes submitted`}><span aria-hidden="true">🎶</span><strong>${followers.filter(row => row.answered).length}<small> / ${followers.length}</small></strong></div>
+      <p><span aria-hidden="true">📱</span> Your points are on your phone</p>
+    </div>`}
+    ${!phone && !s.skipped && !crowd && html`<div class=${`pg-echo-chorus ${(s.resultRows?.length ?? 0) > 12 ? 'pg-echo-chorus-many' : ''}`}>
       ${(s.resultRows ?? []).map(row => html`<div key=${row.id} class=${`pg-echo-chorister ${row.perfect ? 'pg-echo-chorister-perfect' : ''}`}><span aria-hidden="true">${row.leader ? '🌟' : row.perfect ? '✓' : row.answered ? '🎵' : '·'}</span><${Person} p=${byId(view)(row.id)} /><b>+${row.points}</b></div>`)}
     </div>`}
   </div>`;

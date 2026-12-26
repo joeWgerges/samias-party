@@ -8,6 +8,7 @@ const TOP_SPEED_MS = 3000;
 export const duel = {
   startDuel() {
     const ids = shuffle(this.online().map((p) => p.id));
+    if (ids.length < 2) return this.lobby();
     const size = 2 ** Math.ceil(Math.log2(ids.length));
     const slots = Array(size).fill(null);
     // One player in every match before any match gets two, so the byes spread out.
@@ -15,7 +16,7 @@ export const duel = {
     const bracket = [];
     for (let n = size / 2; n >= 1; n /= 2) bracket.push(Array.from({ length: n }, () => ({ a: null, b: null, sa: 0, sb: 0, winner: null })));
     bracket[0].forEach((match, i) => { match.a = slots[i * 2]; match.b = slots[i * 2 + 1]; });
-    this.duelNext({ type: 'duel', bracket, need: ids.length <= 8 ? 2 : 1, wins: Object.fromEntries(ids.map((id) => [id, 0])), fastest: null });
+    this.duelNext({ type: 'duel', bracket, need: ids.length <= 8 ? 2 : 1, wins: Object.fromEntries(ids.map((id) => [id, 0])), points: Object.fromEntries(ids.map((id) => [id, 0])), played: 0, totalMatches: ids.length - 1, fastest: null });
   },
 
   /** Find the next match two people can actually play. Byes and walkovers settle themselves. */
@@ -65,7 +66,7 @@ export const duel = {
     const s = this.scene;
     if (s.type !== 'duel' || !['wait', 'go'].includes(s.phase)) return;
     const match = s.bracket[s.r][s.m];
-    if ((id !== match.a && id !== match.b) || id in s.taps) return;
+    if (!this.players.get(id)?.connected || (id !== match.a && id !== match.b) || id in s.taps) return;
     const other = id === match.a ? match.b : match.a;
     const ms = Math.round(Number(msg.ms));
     if (msg.early === true || s.phase === 'wait' || !(ms >= TOO_FAST_MS)) return this.duelPoint(other, { early: id });
@@ -100,8 +101,10 @@ export const duel = {
     if (over) {
       match.winner = winner;
       s.wins[winner]++;
+      s.played++;
       gains[winner] = this.award(winner, 100);
       for (const [id, bet] of s.bets) if (bet === winner) gains[id] = this.award(id, 25);
+      for (const [id, points] of Object.entries(gains)) s.points[id] = (s.points[id] ?? 0) + points;
       this.duelAdvance(s, s.r, s.m);
     }
     const next = { ...s, phase: 'point', point: { winner, over, times: { ...s.taps }, ...how }, gains };
@@ -112,7 +115,7 @@ export const duel = {
     const s = this.scene;
     if (s.type !== 'duel' || s.phase !== 'ready' || !s.first) return;
     const { a, b } = s.bracket[s.r][s.m];
-    if (id === a || id === b || (target !== a && target !== b)) return;
+    if (!this.players.get(id)?.connected || id === a || id === b || (target !== a && target !== b)) return;
     s.bets.set(id, target);
     this.changed();
   },
@@ -121,16 +124,17 @@ export const duel = {
     const champion = s.bracket.at(-1)[0].winner;
     if (!this.players.has(champion)) return this.lobby();
     this.award(champion, 300);
-    const ranking = Object.entries(s.wins).filter(([id]) => this.players.has(id)).map(([id, wins]) => ({ id, wins })).sort((a, b) => (b.id === champion) - (a.id === champion) || b.wins - a.wins);
-    this.go({ type: 'duel', phase: 'results', champion, ranking, bracket: s.bracket, fastest: s.fastest });
+    s.points[champion] = (s.points[champion] ?? 0) + 300;
+    const ranking = Object.keys(s.points).filter((id) => this.players.has(id)).map((id) => ({ id, wins: s.wins[id] ?? 0, points: s.points[id] })).sort((a, b) => (b.id === champion) - (a.id === champion) || b.wins - a.wins);
+    this.go({ type: 'duel', phase: 'results', champion, ranking, bracket: s.bracket, fastest: s.fastest, resultsAt: Date.now() });
   },
 
   duelView(viewer, base) {
     const s = this.scene;
     const bracket = viewer === 'host' ? { bracket: s.bracket } : {};
-    if (s.phase === 'results') return { ...base, ...bracket, champion: s.champion, ranking: s.ranking, fastest: s.fastest };
+    if (s.phase === 'results') return { ...base, ...bracket, champion: s.champion, ranking: s.ranking, fastest: s.fastest, resultsAt: s.resultsAt };
     const { a, b, sa, sb } = s.bracket[s.r][s.m];
-    const view = { ...base, round: s.round, a, b, sa, sb, target: s.target, first: s.first, again: s.again ?? null, dueling: viewer === a || viewer === b, bet: s.bets.get(viewer) ?? null, bets: { a: [...s.bets.values()].filter((x) => x === a).length, b: [...s.bets.values()].filter((x) => x === b).length } };
+    const view = { ...base, round: s.round, r: s.r, m: s.m, match: s.played + 1, totalMatches: s.totalMatches, a, b, sa, sb, target: s.target, first: s.first, again: s.again ?? null, dueling: viewer === a || viewer === b, bet: s.bets.get(viewer) ?? null, bets: { a: [...s.bets.values()].filter((x) => x === a).length, b: [...s.bets.values()].filter((x) => x === b).length } };
     if (s.phase === 'ready') Object.assign(view, bracket);
     if (s.phase === 'wait' || s.phase === 'go') view.show = s.show;
     if (s.phase === 'point') Object.assign(view, { point: s.point, gains: s.gains });

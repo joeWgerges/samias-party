@@ -103,3 +103,20 @@
   .phone .pg-lesson { gap: 0.68em; }
   .phone .pg-lesson .pg-instructions { font-size: 0.82em; }
 }
+/* Large parties keep legible rows and rotate through the complete ranking.
+   Phones retain the full, scrollable board and their own place above it. */
+.pg-page-count { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin: -0.2em 0 0.8em; color: var(--ink-soft); font-weight: 600; }
+.pg-page-count > span:last-child { display: flex; gap: 0.4em; }
+.pg-page-count i { width: 0.5em; height: 0.5em; border-radius: 50%; background: #c9ae84; }
+.pg-page-count i.pg-page-active { background: var(--pine); }
+.host .pg-scores-paged .pg-board { width: 100%; }
+.host .pg-scores-paged .pg-board ol.pg-long { font-size: 1em; gap: 0.6em 1.4em; grid-auto-rows: 2em; }
+.host .pg-scores-paged .pg-medal h1 { font-size: 2.4em; }
+.phone .pg-scores .pg-medal { min-width: 0; width: 100%; }
+.phone .pg-scores .pg-medal h1 { max-width: 100%; overflow-wrap: anywhere; }
+.phone .pg-scores .pg-earned { line-height: 1.5; }
+@media (max-height: 620px) {
+  .host .pg-scores-paged .pg-board { padding: 1.15em; }
+  .host .pg-scores-paged .pg-board ol.pg-long { font-size: 0.98em; gap: 0.35em 1.1em; }
+  .host .pg-scores-paged .pg-medal { gap: 0.65em; }
+}

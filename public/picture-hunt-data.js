@@ -1,6 +1,14 @@
 export const HUNT_HOMES = [
   { id: 'cabin', name: 'Tree cabin', icon: '🌲' },
   { id: 'pyramid', name: 'Pyramid home', icon: '🔺' },
+  { id: 'castle', name: 'Castle', icon: '🏰' },
+  { id: 'igloo', name: 'Igloo', icon: '❄️' },
+  { id: 'lighthouse', name: 'Lighthouse', icon: '💡' },
+  { id: 'mushroom', name: 'Mushroom home', icon: '🍄' },
+  { id: 'windmill', name: 'Windmill', icon: '🌬️' },
+  { id: 'tent', name: 'Tent', icon: '⛺' },
+  { id: 'boat', name: 'Houseboat', icon: '⛵' },
+  { id: 'rocket', name: 'Rocket home', icon: '🚀' },
 ];
 
 // Finds stay indoors, fit in a hand, and have a mime alternative.

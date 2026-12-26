@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '/vendor/preact.js';
-import { byId, Person, serverNow, useSeconds } from '/shared.js';
+import { byId, Person, serverNow, useSeconds, useTVPage } from '/shared.js';
 import { REWARDS, REACTIONS, PresentTimer } from '/present-shared.js';
 
 const AWARD_ICONS = ['👑', '🦁', '🧠', '🪨', '🍀'];
@@ -49,9 +49,11 @@ function Players({ view }) {
   const s = view.scene;
   const who = byId(view);
   const crowded = s.rows.length > 10;
+  const page = useTVPage(view, s.rows, 10);
+  const large = s.rows.length > 24;
   return html`<section class=${`present-players ${crowded ? 'present-many' : ''}`}>
-    <header><h2>The family</h2><span>Safe <b class="present-safe-key">●</b> · At risk <b class="present-risk-key">●</b></span></header>
-    <ul class="present-roster">${s.rows.map(row => html`<li key=${row.id} class=${`present-player is-${row.status}`}>
+    <header><h2>The family${large ? ` · ${page.page + 1}/${page.pages}` : ''}</h2><span>Safe <b class="present-safe-key">●</b> · At risk <b class="present-risk-key">●</b></span></header>
+    <ul class="present-roster">${(large ? page.items : s.rows).map(row => html`<li key=${row.id} class=${`present-player is-${row.status}`}>
       <${Person} p=${who(row.id)} /><span class="present-player-score"><b>${row.status === 'active' ? s.amount : row.bank}</b><small>${row.status === 'active' ? 'at risk' : row.status === 'coal' ? 'coal' : 'safe'}</small></span>
       ${s.phase === 'countdown' && html`<i class=${`present-decision ${(s.keepers ?? []).includes(row.id) ? 'kept' : 'risked'}`}>${(s.keepers ?? []).includes(row.id) ? 'KEEP' : (s.riskers ?? []).includes(row.id) ? 'RISK' : 'SAFE'}</i>`}
     </li>`)}</ul>
@@ -75,19 +77,23 @@ function RoundEnd({ view }) {
   const who=byId(view);
   const ranked=[...s.rows].sort((a,b)=>b.bank-a.bank);
   const best=ranked[0]?.bank ?? 0;
-  return html`<main class=${`present-tv present-round-end ${s.rows.length>12?'present-many':''}`}>
+  const page = useTVPage(view, ranked);
+  const large = ranked.length > 24;
+  return html`<main class=${`present-tv present-round-end ${s.rows.length>12?'present-many':''} ${s.rows.length>24?'present-large':''}`}>
     <header class="present-heading"><div><p class="kicker">One More Present · Round ${s.round} of ${s.rounds}</p><h1>${best ? 'Safe and sound!' : 'Coal for Christmas!'}</h1><p>${best ? `The biggest bag holds ${best} points.` : 'Fresh presents are waiting for the next round.'}</p></div><span class="present-round-icon" aria-hidden="true">${best?'🎁':'🪨'}</span></header>
-    <section class="patch present-round-patch"><h2>Points secured this round</h2><ol class="present-round-scores">${ranked.map(row=>html`<li key=${row.id} class=${row.bank===best && best ? 'round-winner':''}><${Person} p=${who(row.id)} /><span>${row.status==='coal'?'Coal':row.bank===best && best?'Biggest bag':'Kept safe'}</span><b>+${row.bank}</b></li>`)}</ol></section>
+    <section class="patch present-round-patch"><h2>Points secured this round${large ? ` · players ${page.start + 1}–${page.start + page.items.length} of ${ranked.length} · ${page.page + 1}/${page.pages}` : ''}</h2><ol class="present-round-scores">${(large ? page.items : ranked).map(row=>html`<li key=${row.id} class=${row.bank===best && best ? 'round-winner':''}><${Person} p=${who(row.id)} /><span>${row.status==='coal'?'Coal':row.bank===best && best?'Biggest bag':'Kept safe'}</span><b>+${row.bank}</b></li>`)}</ol></section>
     <footer class="present-round-footer"><p class="present-footnote">Your secured points stay safe for the whole party.</p><${Reactions} view=${view} /></footer>
   </main>`;
 }
 
 function Results({ view }) {
   const s=view.scene, who=byId(view), awards=s.awards ?? [];
-  return html`<main class=${`present-tv present-results ${(s.ranking?.length ?? 0)>12?'present-many':''}`}>
+  const page = useTVPage(view, s.ranking ?? []);
+  const large = s.ranking.length > 24;
+  return html`<main class=${`present-tv present-results ${(s.ranking?.length ?? 0)>12?'present-many':''} ${large ? 'present-large' : ''}`}>
     <header class="present-heading"><div><p class="kicker">One More Present · Final scores</p><h1>Christmas Risk Takers</h1></div><span class="present-round-icon" aria-hidden="true">🏆</span></header>
-    <section class="patch present-final-patch"><header><h2>Every bag counted</h2><p>The symbols show your awards.</p></header>
-      <ol class="present-final-scores">${(s.ranking ?? []).map(row=>html`<li key=${row.id}><${Person} p=${who(row.id)} /><span class="present-medals">${awards.map((award,i)=>award.ids.includes(row.id)?html`<span title=${award.title} aria-label=${award.title}>${AWARD_ICONS[i]}</span>`:null)}</span><b>${row.points}</b></li>`)}</ol>
+    <section class="patch present-final-patch"><header><h2>Every bag counted${large ? ` · ${page.page + 1}/${page.pages}` : ''}</h2><p>The symbols show your awards.</p></header>
+      <ol class="present-final-scores">${(large ? page.items : s.ranking ?? []).map(row=>html`<li key=${row.id}><${Person} p=${who(row.id)} /><span class="present-medals">${awards.map((award,i)=>award.ids.includes(row.id)?html`<span title=${award.title} aria-label=${award.title}>${AWARD_ICONS[i]}</span>`:null)}</span><b>${row.points}</b></li>`)}</ol>
     </section>
     <ul class="present-awards">${awards.map((award,i)=>html`<li key=${award.title}><span aria-hidden="true">${AWARD_ICONS[i]}</span><div><h2>${award.title}</h2><p>${award.ids.length === 0 ? 'No winner this time' : award.ids.length === s.ranking.length ? 'Shared by the whole family' : award.ids.length > 2 ? `Shared by ${award.ids.length} players` : award.ids.map(id=>who(id).name).join(' & ')}</p><small>${award.value}${i===1?(award.value===1?' risk':' risks'):i===3?(award.value===1?' coal surprise':' coal surprises'):' points'}</small></div></li>`)}</ul>
   </main>`;
@@ -102,7 +108,7 @@ export function PresentTV({ view }) {
   const reward=latest?REWARDS[latest]:null;
   const active=s.rows.filter(r=>r.status==='active').length;
   const left=s.remaining ?? 5;
-  return html`<main class=${`present-tv present-phase-${s.phase} ${s.rows.length>12?'present-many':''} ${latest==='coal'?'present-coal':''} ${latest==='diamond'?'present-double':''}`}>
+  return html`<main class=${`present-tv present-phase-${s.phase} ${s.rows.length>12?'present-many':''} ${s.rows.length>24?'present-large':''} ${latest==='coal'?'present-coal':''} ${latest==='diamond'?'present-double':''}`}>
     <header class="present-topline"><div><p class="kicker">One More Present</p><p>Round ${s.round} of ${s.rounds}${s.paused && " · Paused"}</p></div><div class="present-odds"><span>${latest==='coal'?'🪨':'⚠'}</span><p><b>${latest==='coal'?'Coal found':left===1?'All safe!':`1 in ${left}`}</b>${latest==='coal'?'Unbanked points lost':left===1?'Only coal left':`chance of coal · ${Math.round(100 / left)}%`}</p></div><${PresentTimer} s=${s} /></header>
     <div class="present-body"><section class="present-scene"><div class="present-scene-glow"></div><${Tree} s=${s} />
       ${s.phase==='countdown'&&html`<div class="present-countdown" aria-live="polite"><p>${s.paused?'Take a breath…':'One more present…'}</p><b>${s.paused ? Math.ceil((s.remainingMs??0)/1000) : seconds??3}</b><span>${s.riskers?.length ?? 0} brave ${s.riskers?.length===1?'player':'players'}</span></div>`}

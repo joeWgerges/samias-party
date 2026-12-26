@@ -223,3 +223,11 @@
 .pg-factory-crowd .pg-factory-maker { min-height: 0; justify-content: center; padding: 0.2em 0.4em; gap: 0.12em; }
 .pg-factory-crowd .pg-factory-maker .person { max-width: 100%; flex: none; }
 .pg-factory-crowd .pg-factory-dots { flex: none; }
+
+.pg-factory-progress-board { min-height: 0; max-height: 100%; display: flex; flex-direction: column; gap: 0.4em; }
+.pg-factory-vote-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.4em; margin: 0.8em 0; }
+.pg-factory-vote-nav button { min-width: 48px; min-height: 48px; border-radius: 12px; background: var(--cream); color: var(--ink); font-size: 1.6em; }
+.pg-factory-vote-nav button:disabled { opacity: 0.35; }
+.pg-factory-vote-nav button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.pg-factory-parade:has(.pg-factory-voting-cue):has(.pg-factory-pages),
+.pg-factory-parade:has(.pg-factory-earned):has(.pg-factory-pages) { grid-template-rows: auto minmax(0, 1fr) auto auto; }

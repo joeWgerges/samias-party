@@ -1,8 +1,9 @@
+import { MAX_PLAYERS } from '/room-limits.js';
 import { unlockCues } from '/picture-audio.js';
 import { pictureScene, PictureScreen } from '/picture-games.js';
 import { html, render, useState, useEffect, useRef } from '/vendor/preact.js';
 import { dressPage, knit, knitCanvas } from '/knit.js';
-import { BRAND_TITLE, BRAND_SLOGAN, apiUrl, roomFromLocation, savedHost, rememberHost, forgetHost, connect, syncClock, useSeconds, Timer, Knit, Person, Steps, ModePicker, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
+import { BRAND_TITLE, BRAND_SLOGAN, apiUrl, roomFromLocation, savedHost, rememberHost, forgetHost, connect, syncClock, useSeconds, useTVPage, Timer, Knit, Person, Steps, ModePicker, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
 import { live, Snow, SnowResults, Duel, DuelResults, Tug, TugResults } from '/arena-tv.js';
 import { Slice, SliceResults, Flick, FlickResults } from '/swipe-tv.js';
 import { PresentTV } from '/present-tv.js';
@@ -78,12 +79,16 @@ function AdminMenu({ view }) {
       ${view.players.map((p) => html`<option key=${p.id} value=${`=${p.name}`} selected=${value === `=${p.name}`}>${p.name}</option>`)}
       ${away && html`<option value=${`=${view.admin}`} selected>${view.admin} (not here yet)</option>`}
       <option value="none" selected=${value === 'none'}>Big screen only</option>
-    </select><span>${view.admin === null ? 'Games start from here only.' : 'Choose one player from either home to run games.'}</span></div>`;
+    </select><span>${view.admin === null ? 'Games start from here only.' : 'Pick one player from any home to run games.'}</span></div>`;
 }
 
 function Lobby({ view, onLeave }) {
   const players = [...view.players].sort((a, b) => b.score - a.score);
   const scored = players.some((p) => p.score > 0);
+  const [expanded, setExpanded] = useState(false);
+  const page = useTVPage(view, players, 20, 6500);
+  const large = players.length > 24 || expanded;
+  const visible = expanded ? players : page.items;
   return html`<main class="lobby">
     <header>
       <h1>${BRAND_TITLE}</h1>
@@ -91,11 +96,14 @@ function Lobby({ view, onLeave }) {
       ${view.screenOnly ? html`<${ScreenBadge} onLeave=${onLeave} />` : html`<${ScreenSharing} view=${view} send=${msg => net.send(msg)} />`}
     </header>
     <${JoinCode} links=${view.links} roomCode=${view.roomCode} />
-    <section class="patch guests">
-      <div class="guests-top"><h2>${players.length ? (scored ? 'Scores' : `${players.length} at the party`) : 'Waiting for the first guest'}</h2>
+    <section class=${`patch guests${large ? ' large-roster' : ''}${expanded ? ' show-all' : ''}`} data-roster-size=${players.length}>
+      <div class="guests-top"><h2>${players.length ? (scored ? 'Scores' : large ? 'Players' : `${players.length} at the party`) : 'Waiting for the first guest'}</h2>
+        ${large && html`<span class="roster-count">${players.length} / ${MAX_PLAYERS} players</span>
+          ${!expanded && html`<span class="roster-range">Showing ${page.start + 1}–${page.start + visible.length}</span>`}
+          ${!view.screenOnly && html`<button class="roster-toggle" aria-pressed=${expanded} onClick=${() => setExpanded(!expanded)}>${expanded ? 'Auto pages' : 'Show all players'}</button>`}`}
         ${players.length > 0 && view.saveStatus && html`<span class=${`save-status ${view.saveStatus}`} role="status">${view.saveStatus === 'saved' ? 'Scores saved' : view.saveStatus === 'saving' ? 'Saving scores…' : view.saveStatus === 'conflict' ? 'Reopen this TV to save' : 'Retrying score save…'}</span>`}
         ${!view.screenOnly && scored && html`<button class="primary crown" onClick=${() => net.send({ t: 'control', do: 'finale', sceneId: view.sceneId })}>Crown the winner</button>`}</div>
-      ${players.length > 0 && html`<ul class=${players.length > 12 ? 'many' : ''}>${players.map((p) => html`<li key=${p.id} class=${p.connected ? '' : 'away'}>
+      ${players.length > 0 && html`<ul class=${players.length > 12 || large ? 'many' : ''}>${visible.map((p) => html`<li key=${p.id} class=${p.connected ? '' : 'away'}>
         <${Person} p=${p} />
         ${scored && html`<b>${p.score}</b>`}
         ${!view.screenOnly && html`<button class="kick" title=${`Remove ${p.name}`} aria-label=${`Remove ${p.name}`} onClick=${() => confirm(`Remove ${p.name}?`) && net.send({ t: 'kick', id: p.id })}>×</button>`}
@@ -126,7 +134,12 @@ function Countdown({ endsAt }) {
   return html`<div class="big-count" key=${left}>${left || 'Go'}</div>`;
 }
 
-// One canvas for every husky, so 24 runners cost about the same as two.
+// Keep the familiar small-room layouts, and show readable synchronized pages for large rooms.
+const ClassicPageNote = ({ page, label = 'Players' }) => page.pages > 1 && html`<p class="classic-page-note">${label} ${page.start + 1}–${page.start + page.items.length} · Page ${page.page + 1} of ${page.pages} · Auto-changing</p>`;
+const classicLarge = ({ players, scene }) => players.length > 24 || scene.order?.length > 24 ||
+  scene.ranking?.length > 24 || scene.teams?.some(team => team.ids?.length > 12);
+
+// A single canvas paints every runner, including all 50 simultaneous miniature lanes.
 function drawRace(track, runners, live) {
   const canvas = track.querySelector('canvas');
   const ctx = canvas.getContext('2d');
@@ -136,11 +149,13 @@ function drawRace(track, runners, live) {
   const measure = () => {
     canvas.width = track.clientWidth * scale;
     canvas.height = track.clientHeight * scale;
-    const finish = track.querySelector('.finish').offsetLeft;
+    const compact = track.classList.contains('crowd-track');
+    const finish = compact ? 0 : track.querySelector('.finish').offsetLeft;
     lanes = [...track.querySelectorAll('.lane')].map((el, i) => {
-      const stitchSize = (el.offsetHeight * 0.94 * scale) / 12.3;
+      const runnerHeight = compact ? Math.max(12, el.offsetHeight - 21) : el.offsetHeight * .94;
+      const stitchSize = (runnerHeight * scale) / 12.3;
       const [run, stride, caught] = [['huskyA', runners[i].color], ['huskyB', runners[i].color], ['huskyA', '#5b5353']].map(([name, color]) => knitCanvas(name, color, stitchSize));
-      return { id: runners[i].id, left: el.offsetLeft * scale, top: (el.offsetTop + el.offsetHeight * 0.03) * scale, run, stride, caught, length: (finish - el.offsetLeft) * scale - run.width };
+      return { id: runners[i].id, left: el.offsetLeft * scale, top: (el.offsetTop + (compact ? 20 : el.offsetHeight * 0.03)) * scale, run, stride, caught, length: Math.max(0, (compact ? el.clientWidth - 8 : finish - el.offsetLeft) * scale - run.width) };
     });
   };
   const watcher = new ResizeObserver(measure);
@@ -172,6 +187,8 @@ function Race({ view }) {
   const who = byId(view);
   const track = useRef();
   const live = useRef({ progress: s.progress, goal: s.goal });
+  live.current.progress = s.progress;
+  live.current.goal = s.goal;
   useEffect(() => {
     paintRace = (progress) => {
       live.current.progress = progress;
@@ -179,16 +196,16 @@ function Race({ view }) {
     };
     const stop = drawRace(track.current, s.runners.map(who), live.current);
     return () => { paintRace = () => {}; stop(); };
-  }, [s.runners.length]);
+  }, [s.runners.join(',')]);
   useEffect(() => {
     if (s.phase !== 'run') return;
     if (s.frozen) { stopSong(); sfx.freeze(); } else startSong();
   }, [s.phase, s.frozen]);
   useEffect(() => () => stopSong({ rewind: true }), []);
-  return html`<main class=${`race ${s.frozen ? 'frozen' : ''} ${s.phase}`}>
+  return html`<main class=${`race ${classicLarge(view) ? 'classic-large crowd-race' : ''} ${s.frozen ? 'frozen' : ''} ${s.phase}`}>
     <header><h1>${s.phase === 'countdown' ? 'Thumbs ready' : s.frozen ? 'Freeze!' : 'Run!'}</h1></header>
-    <div class="track" ref=${track} style=${`--lanes:${s.runners.length}`}>
-      ${s.runners.map((id) => html`<div class="lane" key=${id} data-id=${id}><span class="lane-name">${who(id).name}</span></div>`)}
+    <div class=${classicLarge(view) ? "track crowd-track" : "track"} ref=${track} style=${`--lanes:${s.runners.length};--race-rows:${Math.ceil(s.runners.length / 5)}`}>
+      ${s.runners.map((id) => html`<div class="lane" key=${id} data-id=${id}><span class="lane-name">${who(id).name}</span>${classicLarge(view) && html`<span class="lane-finish" aria-hidden="true"></span>`}</div>`)}
       <div class="finish"></div>
       <canvas></canvas>
     </div>
@@ -201,9 +218,10 @@ function RaceResults({ view }) {
   const who = byId(view);
   useEffect(() => sfx.reveal(), []);
   const [first] = view.scene.ranking;
-  return html`<main class="split">
+  const page = useTVPage(view, view.scene.ranking, 16, 8000);
+  return html`<main class=${`split ${classicLarge(view) ? "classic-large" : ""}`}>
     <div class="shout"><${Knit} name="huskyA" color=${who(first.id).color} cls="hero" /><h1>${who(first.id).name} wins</h1></div>
-    <section class="patch"><ol class=${`ranking ${view.players.length > 12 ? 'many' : ''}`}>${view.scene.ranking.map((r) => html`<li key=${r.id}><${Person} p=${who(r.id)} />
+    <section class="patch"><${ClassicPageNote} page=${page} label="Places" /><ol style=${`counter-reset:r ${page.start}`} class=${`ranking ${view.players.length > 12 ? 'many' : ''}`}>${page.items.map((r) => html`<li key=${r.id}><${Person} p=${who(r.id)} />
       <small>${r.seconds ? `${r.seconds.toFixed(1)}s` : 'Still running'}${r.flinches ? `, caught ${r.flinches}×` : ''}</small><b>+${r.points}</b></li>`)}</ol></section>
   </main>`;
 }
@@ -212,15 +230,19 @@ function Impostor({ view }) {
   const s = view.scene;
   const who = byId(view);
   useEffect(() => { if (s.phase === 'guess') sfx.sting(); if (s.phase === 'result') sfx.reveal(); if (s.phase === 'clues') sfx.join(); }, [s.phase, s.turn]);
+  const votePage = useTVPage(view, s.accusations || [], 8, 8000);
+  const orderStart = classicLarge(view) ? Math.floor((s.turn % s.order.length) / 16) * 16 : 0;
+  const order = classicLarge(view) ? s.order.slice(orderStart, orderStart + 16) : s.order;
   const here = s.order.filter((id) => who(id).connected);
   const kicker = html`<p class="kicker">Round ${s.round} of ${s.rounds}. ${s.category}</p>`;
   if (s.phase === 'deal') return html`<main class="middle">${kicker}<h1>Check your phone. Hide your screen.</h1>
     <div class="waiting"><p>${s.ready.length} of ${here.length} ready</p></div></main>`;
   if (s.phase === 'clues') {
     const lap = Math.floor(s.turn / s.order.length);
-    return html`<main class="split">
+    return html`<main class=${`split ${classicLarge(view) ? "classic-large" : ""}`}>
       <div class="shout">${kicker}<${Knit} name=${who(s.turns[s.turn]).motif} color="#F7ECD6" cls="hero" /><h1>${who(s.turns[s.turn]).name}, say your clue</h1></div>
-      <section class="patch"><h2>${s.turns.length > s.order.length ? `Lap ${lap + 1} of 2` : 'Clue order'}</h2><ol class=${`order ${s.order.length > 12 ? 'many' : ''}`}>${s.order.map((id, i) => {
+      <section class="patch"><h2>${s.turns.length > s.order.length ? `Lap ${lap + 1} of 2` : 'Clue order'}</h2>${classicLarge(view) && html`<p class="classic-page-note">Clue order ${orderStart + 1}–${Math.min(orderStart + 16, s.order.length)} of ${s.order.length} · Following the speaker</p>`}<ol class=${`order ${s.order.length > 12 ? 'many' : ''}`}>${order.map((id, j) => {
+        const i = orderStart + j;
         const at = s.turn % s.order.length;
         return html`<li key=${id} class=${i === at ? 'now' : i < at ? 'done' : ''}><${Person} p=${who(id)} /></li>`;
       })}</ol></section></main>`;
@@ -228,12 +250,12 @@ function Impostor({ view }) {
   if (s.phase === 'discuss' || s.phase === 'vote') return html`<main class="middle">${kicker}
     <h1>${s.phase === 'discuss' ? 'Argue. Who is faking it?' : 'Vote for the impostor'}</h1>
     <div class="waiting"><${Timer} endsAt=${s.endsAt} />${s.phase === 'vote' && html`<p>${s.voted.length} of ${here.length} votes in</p>`}</div></main>`;
-  const votes = html`<ul class="accuse">${s.accusations.slice(0, 4).map((a) => html`<li key=${a.id}><${Person} p=${who(a.id)} /><small>blamed by ${a.voters.length > 3 ? `${a.voters.length} people` : list(a.voters.map((v) => who(v).name))}</small></li>`)}</ul>`;
+  const votes = html`<${ClassicPageNote} page=${votePage} label="Accusations" /><ul class="accuse">${(classicLarge(view) ? votePage.items : s.accusations.slice(0, 4)).map((a) => html`<li key=${a.id}><${Person} p=${who(a.id)} /><small>blamed by ${a.voters.length > 3 ? `${a.voters.length} people` : list(a.voters.map((v) => who(v).name))}</small></li>`)}</ul>`;
   if (s.phase === 'guess') return html`<main class="split">
     <div class="shout">${kicker}<h1>${who(s.impostorId).name} is the impostor</h1><div class="waiting"><${Timer} endsAt=${s.endsAt} /><p>One guess at the word</p></div></div>
     <section class="patch"><ul class="words">${s.words.map((w) => html`<li>${w}</li>`)}</ul></section></main>`;
   const [title, line] = resultLines(s, who);
-  return html`<main class="split">
+  return html`<main class=${`split ${classicLarge(view) ? "classic-large" : ""}`}>
     <div class="shout">${kicker}<${Knit} name=${who(s.impostorId).motif} color="#F7ECD6" cls="hero" /><h1>${title}</h1><p>${line}</p></div>
     <section class="patch"><h2>The word was ${s.word}</h2>${votes}</section></main>`;
 }
@@ -244,16 +266,19 @@ function WordleRace({ view }) {
   const over = s.phase === 'result';
   useEffect(() => { if (s.solved && !over) sfx.join(); }, [s.solved]);
   useEffect(() => { if (over) sfx.reveal(); }, [over]);
-  const n = s.boards.length;
-  const cols = n <= 6 ? n : n <= 12 ? 6 : 8;
+
   const first = over && s.ranking[0]?.place ? s.ranking[0] : null;
   const boards = over ? s.ranking.map((r) => s.boards.find((b) => b.id === r.id)).filter(Boolean) : s.boards;
-  return html`<main class="wordle-tv">
+  const page = useTVPage(view, boards, 12, 8000);
+  const n = page.items.length;
+  const cols = n <= 6 ? n : n <= 12 ? 6 : 8;
+  return html`<main class=${`wordle-tv ${classicLarge(view) ? 'classic-large' : ''}`}>
     <header><div><p class="kicker">Word ${s.round} of ${s.rounds}</p>
       <h1>${over ? (first ? `${who(first.id).name} got it first in ${clock(first.seconds)}` : 'Nobody got it') : s.solved ? `${s.solved} solved it so far` : 'First to solve it wins'}</h1></div>
       ${over ? html`<${Tiles} word=${s.answer} marks="ggggg" cls="answer" />` : html`<p class="count">${s.finished} of ${s.racing} finished</p>`}</header>
+    <${ClassicPageNote} page=${page} />
     <div class="boards" style=${`--cols:${cols};--rows:${Math.ceil(n / cols)}`}>
-      ${boards.map((b) => html`<figure class=${`mini ${b.place === 1 ? 'first' : b.done && !b.place ? 'out' : ''}`} key=${b.id}>
+      ${page.items.map((b) => html`<figure class=${`mini ${b.place === 1 ? 'first' : b.done && !b.place ? 'out' : ''}`} key=${b.id}>
         <div>${[0, 1, 2, 3, 4, 5].map((i) => html`<${Tiles} key=${i} marks=${b.rows[i]?.marks} word=${b.rows[i]?.word} />`)}</div>
         <figcaption>${who(b.id).name}${b.place ? html` <b>${ordinal(b.place)}</b>` : b.done ? html` <b>out</b>` : ''}</figcaption></figure>`)}
     </div>
@@ -267,22 +292,39 @@ function Trivia({ view }) {
   useEffect(() => { if (!over && s.finished) sfx.join(); }, [s.finished]);
   useEffect(() => { if (over) { sfx.reveal(); if (s.toughest) speak(`The toughest question was: ${s.toughest.q} The answer: ${s.toughest.answer}.`); } }, [over]);
   useEffect(() => hush, []);
-  if (!over) return html`<main class="wordle-tv pace"><header><div><p class="kicker">Bible Trivia · ${findMode('trivia', s.mode).title}</p><h1>Go at your own pace</h1></div><p class="count">${s.finished} of ${s.racing} finished</p></header>
-    <ul class=${`tracks ${s.board.length > 8 ? 'two' : ''}`} style=${`--rows:${Math.ceil(s.board.length / (s.board.length > 8 ? 2 : 1))}`}>${s.board.map((b) => html`<li key=${b.id} class=${b.at >= s.total ? 'home' : ''}>
+  const page = useTVPage(view, over ? s.ranking : s.board, 16, 8000);
+  if (!over) return html`<main class=${`wordle-tv pace ${classicLarge(view) ? 'classic-large' : ''}`}><header><div><p class="kicker">Bible Trivia · ${findMode('trivia', s.mode).title}</p><h1>Go at your own pace</h1></div><p class="count">${s.finished} of ${s.racing} finished</p></header>
+    <${ClassicPageNote} page=${page} />
+    <ul class=${`tracks ${page.items.length > 8 ? 'two' : ''}`} style=${`--rows:${Math.ceil(page.items.length / (page.items.length > 8 ? 2 : 1))}`}>${page.items.map((b) => html`<li key=${b.id} class=${b.at >= s.total ? 'home' : ''}>
       <${Person} p=${who(b.id)} /><span class="pips">${Array.from({ length: s.total }, (_, i) => html`<i key=${i} class=${b.marks[i] === undefined ? '' : b.marks[i] ? 'yes' : 'no'}></i>`)}</span><b>${b.marks.filter(Boolean).length}</b></li>`)}</ul></main>`;
   const best = s.ranking[0]?.right ?? 0;
   const top = s.ranking.filter((r) => r.right === best);
-  return html`<main class="split"><div class="shout"><p class="kicker">Bible Trivia · ${findMode('trivia', s.mode).title}</p>
+  return html`<main class=${`split ${classicLarge(view) ? "classic-large" : ""}`}><div class="shout"><p class="kicker">Bible Trivia · ${findMode('trivia', s.mode).title}</p>
       <h1>${!best ? 'Try another round!' : top.length > 2 ? `${top.length}-way tie on ${best}` : top.length > 1 ? `${list(top.map((r) => who(r.id).name))} tie` : `${who(top[0].id).name} wins`}</h1>
       ${s.toughest ? html`<section class="patch tough"><h2>Toughest question</h2><p>${s.toughest.q}</p><p><b>${s.toughest.answer}</b></p><small>${s.toughest.ref}. ${s.toughest.right ? `${s.toughest.right} of ${s.toughest.asked} got it.` : 'Nobody got it.'}${s.toughest.note ? ` ${s.toughest.note}` : ''}</small></section>` : html`<p>Not one wrong answer in the room.</p>`}</div>
-    <section class="patch"><ol class=${`ranking ${s.ranking.length > 12 ? 'many' : ''}`}>${s.ranking.map((r) => html`<li key=${r.id}><${Person} p=${who(r.id)} /><small>+${r.points}</small><b>${r.right} of ${s.total}</b></li>`)}</ol></section></main>`;
+    <section class="patch"><${ClassicPageNote} page=${page} label="Places" /><ol style=${`counter-reset:r ${page.start}`} class=${`ranking ${s.ranking.length > 12 ? 'many' : ''}`}>${page.items.map((r) => html`<li key=${r.id}><${Person} p=${who(r.id)} /><small>+${r.points}</small><b>${r.right} of ${s.total}</b></li>`)}</ol></section></main>`;
 }
 
 function Sketch({ view }) {
   const s = view.scene;
   const who = byId(view);
   useEffect(() => { if (s.phase !== 'draw') sfx.reveal(); }, [s.phase]);
+  const large = classicLarge(view);
+  const artPage = useTVPage(view, s.phase === 'draw' ? s.artists : s.phase === 'vote' ? s.show : s.ranking, s.phase === 'draw' ? 20 : 12, 10000);
   const kicker = html`<p class="kicker">Drawing ${s.round} of ${s.rounds}</p>`;
+  if (large && s.phase === 'draw') return html`<main class="middle sketching classic-large">${kicker}<h1 class=${s.prompt.length > 34 ? 'long' : ''}><small>Everybody draw</small>${s.prompt}</h1>
+    <div class="waiting"><${Timer} endsAt=${s.endsAt} /><p>${s.finished.length} of ${s.artists.filter(id => who(id).connected).length} finished</p></div>
+    <${ClassicPageNote} page=${artPage} /><ul class="classic-artists">${artPage.items.map(id => html`<li key=${id} class=${s.finished.includes(id) ? 'done' : ''}><${Person} p=${who(id)} /><b>${s.finished.includes(id) ? '✓' : '…'}</b></li>`)}</ul></main>`;
+  if (large && s.phase !== 'draw') {
+    const winners = (s.ranking || []).filter(r => (s.winners || []).includes(r.art));
+    const headline = s.phase === 'vote' ? s.prompt : !s.ranking.length ? 'Nobody drew a thing' : !winners.length ? 'Nobody voted' : winners.length > 1 ? `${winners.length}-way tie` : `${who(winners[0].artist).name} wins`;
+    return html`<main class="wordle-tv hang classic-large classic-sketch"><header><div>${kicker}<h1>${headline}</h1></div>${s.phase === 'vote' && html`<div class="waiting"><p>${s.voted} of ${s.voters} voted</p><${Timer} endsAt=${s.endsAt} /></div>`}</header>
+      <${ClassicPageNote} page=${artPage} label="Drawings" /><div class=${`gallery ${s.phase === 'vote' ? '' : 'named'}`} style=${`--cols:6;--rows:${Math.ceil(artPage.items.length / 6)}`}>
+      ${artPage.items.map((item, i) => {
+        const art = s.phase === 'vote' ? item : item.art;
+        return html`<figure key=${art}><div class=${`frame ${(s.winners || []).includes(art) ? 'gold' : ''}`}><${Art} art=${art} room=${view.roomCode} /><b>${s.phase === 'vote' ? artPage.start + i + 1 : `${item.votes} ${item.votes === 1 ? 'vote' : 'votes'}`}</b></div>${s.phase !== 'vote' && html`<figcaption>${who(item.artist).name} · +${s.gains?.[item.artist] || 0}</figcaption>`}</figure>`;
+      })}</div></main>`;
+  }
   if (s.phase === 'draw') return html`<main class="middle sketching">${kicker}<h1 class=${s.prompt.length > 34 ? 'long' : ''}><small>Everybody draw</small> ${s.prompt}</h1>
     <div class="waiting"><${Timer} endsAt=${s.endsAt} /><p>${s.finished.length} of ${s.artists.filter((id) => who(id).connected).length} finished</p></div>
     <ul class="artists">${s.artists.map((id) => html`<li key=${id} class=${s.finished.includes(id) ? 'done' : ''}><${Knit} name=${who(id).motif} color="#F7ECD6" /></li>`)}</ul></main>`;
@@ -299,12 +341,18 @@ function Sketch({ view }) {
   </main>`;
 }
 
-const TeamLists = ({ s, who }) => html`<div class=${`teams ${s.teams.length > 1 ? 'two' : ''}`}>${s.teams.map((t, i) => html`<div class=${s.team === i ? 'up' : ''}>
+function ClassicTeamRoster({ view, t, i, who }) {
+  const page = useTVPage(view, t.ids, 10, 8000);
+  const s = view.scene;
+  return html`<div class=${s.team === i ? 'up' : ''}>${t.name && html`<h2>${t.name} <b>${t.total}</b></h2>`}<${ClassicPageNote} page=${page} /><ul class="order tight">${page.items.map(id => html`<li key=${id} class=${id === s.guesserId ? 'now' : ''}><${Person} p=${who(id)} /></li>`)}</ul></div>`;
+}
+const TeamLists = ({ s, who, view }) => classicLarge(view) ? html`<div class=${`teams classic-teams ${s.teams.length > 1 ? 'two' : ''}`}>${s.teams.map((t, i) => html`<${ClassicTeamRoster} key=${i} view=${view} t=${t} i=${i} who=${who} />`)}</div>` : html`<div class=${`teams ${s.teams.length > 1 ? 'two' : ''}`}>${s.teams.map((t, i) => html`<div class=${s.team === i ? 'up' : ''}>
   ${t.name && html`<h2>${t.name} <b>${t.total}</b></h2>`}<ul class=${`order ${t.ids.length > 8 ? 'tight' : ''}`}>${t.ids.map((id) => html`<li key=${id} class=${id === s.guesserId ? 'now' : ''}><${Person} p=${who(id)} /></li>`)}</ul></div>`)}</div>`;
 
 function Charades({ view }) {
   const s = view.scene;
   const who = byId(view);
+  const callPage = useTVPage(view, s.calls || [], 16, 8000);
   const guesser = who(s.guesserId).name;
   const left = useSeconds(s.phase === 'act' ? s.endsAt : null);
   useEffect(() => { if (s.phase === 'act' && s.right) sfx.join(); }, [s.right]);
@@ -315,24 +363,25 @@ function Charades({ view }) {
   if (s.phase === 'act') return html`<main class="middle acting">${kicker}<h1>${guesser} is guessing</h1>
     <div class="waiting"><${Timer} endsAt=${s.endsAt} /><p><strong>${s.right}</strong> right</p></div>
     <p class="note">Actors, the word is on your phones. No talking.</p></main>`;
-  if (s.phase === 'ready') return html`<main class="split"><div class="shout">${kicker}<${Knit} name=${who(s.guesserId).motif} color="#F7ECD6" cls="hero" />
+  if (s.phase === 'ready') return html`<main class=${`split ${classicLarge(view) ? "classic-large" : ""}`}><div class="shout">${kicker}<${Knit} name=${who(s.guesserId).motif} color="#F7ECD6" cls="hero" />
       <h1>${guesser} guesses</h1><p>${team ? `The rest of ${team}` : 'Everyone else'}, stand up where ${guesser} can see you.</p></div>
-    <section class="patch"><${TeamLists} s=${s} who=${who} /></section></main>`;
-  const calls = s.calls.slice(0, 16);
+    <section class="patch"><${TeamLists} s=${s} who=${who} view=${view} /></section></main>`;
+  const calls = classicLarge(view) ? callPage.items : s.calls.slice(0, 16);
   return html`<main class="split"><div class="shout">${kicker}
       <h1>${s.winner !== null ? `${s.teams[s.winner].name} wins ${Math.max(...s.teams.map((t) => t.total))} to ${Math.min(...s.teams.map((t) => t.total))}` : `${guesser} got ${s.right}`}</h1>
       <p>${s.winner !== null ? 'Everyone on the team takes a 200 point bonus.' : s.teams.length > 1 ? s.teams.map((t) => `${t.name} ${t.total}`).join(', ') : s.right ? 'Nice acting.' : 'Rough crowd.'}</p></div>
-    <section class="patch"><h2>${calls.length ? 'The words' : 'No words called'}</h2><ul class=${`called ${calls.length > 8 ? 'two' : ''}`}>${calls.map((c) => html`<li class=${c.got ? '' : 'skipped'}><span>${c.word}</span><small>${c.got ? 'Got it' : 'Skipped'}</small></li>`)}</ul></section></main>`;
+    <section class="patch"><h2>${calls.length ? 'The words' : 'No words called'}</h2><${ClassicPageNote} page=${callPage} label="Words" /><ul class=${`called ${calls.length > 8 ? 'two' : ''}`}>${calls.map((c) => html`<li class=${c.got ? '' : 'skipped'}><span>${c.word}</span><small>${c.got ? 'Got it' : 'Skipped'}</small></li>`)}</ul></section></main>`;
 }
 
 function Finale({ view }) {
   const who = byId(view);
   useEffect(() => { sfx.reveal(); startSong(); return () => stopSong({ rewind: true }); }, []);
   const ranked = [...view.players].sort((a, b) => b.score - a.score);
-  return html`<main class="split finale">
+  const page = useTVPage(view, ranked, 16, 8000);
+  return html`<main class=${`split finale ${classicLarge(view) ? "classic-large" : ""}`}>
     <div class="shout"><${Knit} name=${ranked[0]?.motif} color="#E8B23A" cls="hero" /><h1>${ranked[0]?.name} wins Christmas</h1>
     </div>
-    <section class="patch"><ol class=${`ranking ${view.players.length > 12 ? 'many' : ''}`}>${ranked.map((p) => html`<li key=${p.id}><${Person} p=${p} /><b>${p.score}</b></li>`)}</ol></section>
+    <section class="patch"><${ClassicPageNote} page=${page} label="Places" /><ol style=${`counter-reset:r ${page.start}`} class=${`ranking ${view.players.length > 12 ? 'many' : ''}`}>${page.items.map((p) => html`<li key=${p.id}><${Person} p=${p} /><b>${p.score}</b></li>`)}</ol></section>
     <ul class="awards">${view.scene.awards.map((a) => html`<li><b>${a.title}</b><strong>${who(a.id).name}</strong><small>${a.line}</small></li>`)}</ul>
   </main>`;
 }

@@ -68,6 +68,13 @@ function Blackout() {
 
 function RoundStars({ view }) {
   const s = view.scene;
+  if ((s.roster?.length ?? 0) > 24) {
+    const correct = s.roster.filter(id => (s.right?.[id] ?? 0) === s.missingCount).length;
+    return html`<div class="pg-snack-crowd" data-snack-awards data-snack-crowd aria-label=${`${correct} of ${s.roster.length} players found every missing snack`}>
+      <span aria-hidden="true">${'⭐'.repeat(s.missingCount)}</span><strong>${correct}<small> / ${s.roster.length}</small></strong>
+      <p><span aria-hidden="true">📱</span> Your points are on your phone</p>
+    </div>`;
+  }
   return html`<div class=${`pg-snack-stars ${(s.roster?.length ?? 0) > 8 ? 'pg-snack-stars-many' : ''}`} data-snack-awards>
     ${(s.roster ?? []).map((id) => {
       const player = view.players?.find((p) => p.id === id);

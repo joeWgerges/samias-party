@@ -155,3 +155,12 @@
 .present-round-end.present-many .present-round-scores li { padding-block: .21em; }
 .present-round-end.present-many .present-round-scores { gap: .1em 1.3em; }
 .present-tv .present-players .knit { background: #FFF1D3; border-radius: .18em; padding: .1em; }
+
+/* At 25–50 guests the synchronized pages keep names readable. */
+.present-tv.present-large .present-players.present-many .present-player { padding: .28em .45em; }
+.present-tv.present-large .present-players.present-many .present-player .person { font-size: .95em; }
+.present-tv.present-large .present-players.present-many .present-player-score b { font-size: .8em; }
+.present-tv.present-large .present-round-scores,
+.present-tv.present-large .present-final-scores { font-size: .95em; gap: .2em .8em; }
+.present-tv.present-large .present-round-scores li,
+.present-tv.present-large .present-final-scores li { padding-block: .35em; }

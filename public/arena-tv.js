@@ -1,15 +1,28 @@
 // Big-screen views for the three real-time games.
 import { html, useState, useEffect, useRef } from '/vendor/preact.js';
 import { knit, knitCanvas, knitField } from '/knit.js';
-import { serverNow, Timer, Knit, Person, byId, list, useSeconds } from '/shared.js';
+import { serverNow, Timer, Knit, Person, byId, list, useSeconds, useTVPage } from '/shared.js';
 import { sfx, soundOn, drum, startSong, stopSong } from '/sound.js';
 
 export const live = { tick: () => {} }; // fast updates land here while a game is moving
 
-export function Count({ endsAt }) {
-  const left = Math.min(3, useSeconds(endsAt));
+export function Count({ endsAt, full = false }) {
+  const seconds = useSeconds(endsAt);
+  const left = full ? seconds : Math.min(3, seconds);
   useEffect(() => { sfx.tick(); }, [left]);
   return html`<div class="big-count" key=${left}>${left || 'Go'}</div>`;
+}
+
+// Pages use scene time, so every TV follows the same results page, including
+// a screen that joins after the results have already appeared.
+export function ArenaRanking({ items, who, at, score, detail }) {
+  const large = items.length > 24;
+  const { page, pages, start, items: shown } = useTVPage({ scene: { displayFrom: at } }, items, large ? 12 : Math.max(1, items.length));
+  return html`<div class=${`arena-ranking ${large ? 'large' : ''}`}>
+    ${large && html`<p class="arena-page">${start + 1}–${start + shown.length} of ${items.length} · Page ${page + 1}/${pages}</p>`}
+    <ol class=${`ranking ${items.length > 12 ? 'many' : ''}`} style=${`counter-reset:r ${start}`}>
+      ${shown.map((r) => html`<li key=${r.id}><${Person} p=${who(r.id)} />${detail && html`<small>${detail(r)}</small>`}<b>${score(r)}</b></li>`)}
+    </ol>${large && html`<p class="arena-page">Pages change together · Your result is on your phone</p>`}</div>`;
 }
 
 // ---- Snowball Fight ----
@@ -85,7 +98,7 @@ function drawSnow(canvas, arena, world) {
       const p = world.who(id);
       if (!sprites.has(id)) sprites.set(id, knitCanvas(p.motif, p.color, (arena.size * 2.2 * scale) / 11));
       const sprite = sprites.get(id);
-      if (lives) labels.push([p.name, spot.x, spot.y > arena.h - 90 ? spot.y - arena.size * 1.9 : spot.y + arena.size * 1.25 + 28]);
+      if (lives) labels.push([world.large ? `#${world.numbers.get(id)}` : p.name, spot.x, spot.y > arena.h - 90 ? spot.y - arena.size * 1.9 : spot.y + arena.size * 1.25 + 28]);
       things.push({ y: lives ? spot.y : -1, draw: () => {
         const w = arena.size * 2.2;
         ctx.globalAlpha = lives ? (hurt && Math.floor(now / 90) % 2 ? 0.35 : 1) : 0.22;
@@ -128,6 +141,8 @@ export function Snow({ view }) {
   const canvas = useRef();
   const world = useRef({ tick: s.state, at: performance.now() }).current;
   world.who = who;
+  world.large = s.fighters.length > 24;
+  world.numbers = new Map(s.fighters.map((id, i) => [id, i + 1]));
   if (s.phase !== 'play') { world.tick = s.state; world.at = performance.now(); }
   useEffect(() => {
     live.tick = (tick) => {
@@ -139,9 +154,9 @@ export function Snow({ view }) {
     return () => { live.tick = () => {}; stop(); };
   }, [s.round, s.fighters.length]);
   useEffect(() => { if (s.phase === 'roundend') sfx.reveal(); if (s.phase === 'play') sfx.go(); }, [s.phase]);
-  return html`<main class="snow"><header><b>Round ${s.round} of ${s.rounds}</b><b>${s.phase === 'countdown' ? 'Find yourself' : `${s.standing} standing`}</b></header>
+  return html`<main class=${`snow ${s.fighters.length > 24 ? 'large-arena' : ''}`}><header><b>Round ${s.round} of ${s.rounds}</b><b>${s.phase === 'countdown' ? (s.fighters.length > 24 ? 'Find your phone number' : 'Find yourself') : `${s.standing} standing`}</b></header>
     <canvas ref=${canvas}></canvas>
-    ${s.phase === 'countdown' && html`<${Count} endsAt=${s.endsAt} />`}
+    ${s.phase === 'countdown' && html`<${Count} endsAt=${s.endsAt} full=${s.fighters.length > 24} />`}
     ${s.phase === 'roundend' && html`<div class="banner"><h1>${s.order.length ? `${who(s.order[0]).name} wins the round` : 'Nobody made it'}</h1>${s.order[0] && html`<p>+${s.gains[s.order[0]]} points</p>`}</div>`}</main>`;
 }
 
@@ -149,8 +164,8 @@ export function SnowResults({ view }) {
   const who = byId(view);
   const [first] = view.scene.ranking;
   useEffect(() => sfx.reveal(), []);
-  return html`<main class="split"><div class="shout"><${Knit} name=${who(first.id).motif} color="#F7ECD6" cls="hero" /><h1>${who(first.id).name} rules the snow</h1><p>${first.wins} ${first.wins === 1 ? 'round' : 'rounds'} won, ${first.hits} ${first.hits === 1 ? 'hit' : 'hits'} landed.</p></div>
-    <section class="patch"><ol class=${`ranking ${view.scene.ranking.length > 12 ? 'many' : ''}`}>${view.scene.ranking.map((r) => html`<li key=${r.id}><${Person} p=${who(r.id)} /><small>${r.hits} ${r.hits === 1 ? 'hit' : 'hits'}</small><b>+${r.points}</b></li>`)}</ol></section></main>`;
+  return html`<main class=${`split arena-results ${view.scene.ranking.length > 24 ? 'large' : ''}`}><div class="shout"><${Knit} name=${who(first.id).motif} color="#F7ECD6" cls="hero" /><h1>${who(first.id).name} rules the snow</h1><p>${first.wins} ${first.wins === 1 ? 'round' : 'rounds'} won, ${first.hits} ${first.hits === 1 ? 'hit' : 'hits'} landed.</p></div>
+    <section class="patch"><${ArenaRanking} items=${view.scene.ranking} who=${who} at=${view.scene.resultsAt} score=${(r) => `+${r.points}`} detail=${(r) => `${r.hits} hits`} /></section></main>`;
 }
 
 // ---- Quick Draw ----
@@ -190,17 +205,17 @@ export function Duel({ view }) {
     : s.phase === 'wait' ? (s.show ? html`<img src=${knit(s.show, '#8E1F2F', 26)} alt="" /><p>Not Santa</p>` : html`<h1>Wait for Santa</h1>`)
       : s.phase === 'go' ? html`<img class="santa-pop" src=${knit('santa', '#D8263C', 26)} alt="Santa" />`
         : html`<h1>${s.point.early ? `${who(s.point.early).name} jumped the gun` : s.point.toss ? 'Coin toss' : s.point.over ? `${who(s.point.winner).name} ${s.round === 'Final' ? 'is the champion' : 'goes through'}` : `${who(s.point.winner).name} was faster`}</h1>`;
-  return html`<main class=${`duel ${s.phase}`}><p class="kicker">${s.round}. First to ${s.target}</p>
+  return html`<main class=${`duel ${s.phase}`}><p class="kicker">${s.round}. First to ${s.target}${s.totalMatches > 23 ? ` · Match ${s.match}/${s.totalMatches}` : ''}</p>
     <div class="faceoff">${corner(a, s.a, s.sa, 'a')}<div class="middle">${middle}</div>${corner(b, s.b, s.sb, 'b')}</div>
-    ${opening && html`<section class="patch"><${Bracket} rounds=${s.bracket} who=${who} now=${{ r: s.bracket.findIndex((x) => x.some((m) => m.a === s.a && m.b === s.b && !m.winner)), m: s.bracket.find((x) => x.some((m) => m.a === s.a && m.b === s.b && !m.winner))?.findIndex((m) => m.a === s.a && m.b === s.b) }} /></section>`}</main>`;
+    ${opening && html`<section class="patch"><${Bracket} rounds=${s.bracket} who=${who} now=${{ r: s.r, m: s.m }} /></section>`}</main>`;
 }
 
 export function DuelResults({ view }) {
   const s = view.scene;
   const who = byId(view);
   useEffect(() => sfx.reveal(), []);
-  return html`<main class="split"><div class="shout"><${Knit} name=${who(s.champion).motif} color="#E8B23A" cls="hero" /><h1>${who(s.champion).name} is the quickest draw</h1>${s.fastest && html`<p>Fastest of the night: ${who(s.fastest.id).name}, ${s.fastest.ms} ms.</p>`}</div>
-    <section class="patch"><${Bracket} rounds=${s.bracket} who=${who} /></section></main>`;
+  return html`<main class=${`split arena-results ${s.ranking.length > 24 ? 'large' : ''}`}><div class="shout"><${Knit} name=${who(s.champion).motif} color="#E8B23A" cls="hero" /><h1>${who(s.champion).name} is the quickest draw</h1>${s.fastest && html`<p>Fastest of the night: ${who(s.fastest.id).name}, ${s.fastest.ms} ms.</p>`}</div>
+    <section class="patch">${s.ranking.length > 24 ? html`<${ArenaRanking} items=${s.ranking} who=${who} at=${s.resultsAt} score=${(r) => `+${r.points}`} detail=${(r) => `${r.wins} wins`} />` : html`<${Bracket} rounds=${s.bracket} who=${who} />`}</section></main>`;
 }
 
 // ---- Tug of War ----
@@ -231,12 +246,13 @@ export function Tug({ view }) {
     return () => cancelAnimationFrame(frame);
   }, [s.phase, s.round]);
   useEffect(() => { if (s.phase === 'pullend') sfx.reveal(); }, [s.phase]);
-  const crew = (side) => html`<div class=${`crew ${s.phase === 'pullend' ? (s.side === side ? 'won' : 'lost') : heave[side] ? 'heave' : ''}`}>${s.teams[side].ids.map((id) => html`<img key=${id} src=${knit(who(id).motif, who(id).color)} alt="" />`)}</div>`;
+  const large = s.teams.some((t) => t.ids.length > 12);
+  const crew = (side) => html`<div class=${`crew ${s.phase === 'pullend' ? (s.side === side ? 'won' : 'lost') : heave[side] ? 'heave' : ''}`}>${(large ? s.teams[side].ids.slice(0, 8) : s.teams[side].ids).map((id) => html`<img key=${id} src=${knit(who(id).motif, who(id).color)} alt="" />`)}${large && s.teams[side].ids.length > 8 && html`<b class="crew-more">+${s.teams[side].ids.length - 8}</b>`}</div>`;
   const title = s.phase === 'pullend' ? `${s.teams[s.side].name} takes it` : heave[0] && heave[1] ? 'Everyone is on it' : heave[0] || heave[1] ? `Heave, ${s.teams[heave[0] ? 0 : 1].name}` : s.phase === 'countdown' ? 'Find your team' : 'Tap on the beat';
-  return html`<main class="tug" ref=${stage}><header>${s.teams.map((t, i) => html`<div class=${i ? 'right' : ''}><h2>${t.name}</h2>${pips(t.wins, 2)}</div>`)}</header>
+  return html`<main class=${`tug ${large ? 'large-arena' : ''}`} ref=${stage}><header>${s.teams.map((t, i) => html`<div class=${i ? 'right' : ''}><h2>${t.name}</h2>${pips(t.wins, 2)}</div>`)}</header>
     <h1>${title}</h1>
     <div class="field"><div class="pond"></div><div class="rope">${crew(0)}<i class="flag"></i>${crew(1)}</div></div>
-    ${s.phase === 'countdown' ? html`<div class="rosters">${s.teams.map((t) => html`<p>${list(t.ids.map((id) => who(id).name))}</p>`)}</div>` : html`<div class="drum"></div>`}
+    ${s.phase === 'countdown' ? html`<div class="rosters">${s.teams.map((t) => html`<p>${large ? `${t.ids.length} pullers · Your phone shows your team` : list(t.ids.map((id) => who(id).name))}</p>`)}</div>` : html`<div class="drum"></div>`}
     ${s.phase === 'countdown' && html`<${Timer} endsAt=${s.endsAt} />`}</main>`;
 }
 
@@ -244,6 +260,6 @@ export function TugResults({ view }) {
   const s = view.scene;
   const who = byId(view);
   useEffect(() => sfx.reveal(), []);
-  return html`<main class="split"><div class="shout"><h1>${s.teams[s.side].name} wins ${s.teams[s.side].wins} to ${s.teams[1 - s.side].wins}</h1><p>${list(s.teams[s.side].ids.map((id) => who(id).name))}</p></div>
-    <section class="patch"><h2>Best rhythm</h2><ol class=${`ranking ${s.rhythm.length > 12 ? 'many' : ''}`}>${s.rhythm.map((r) => html`<li key=${r.id}><${Person} p=${who(r.id)} /><b>${r.percent}%</b></li>`)}</ol></section></main>`;
+  return html`<main class=${`split arena-results ${s.rhythm.length > 24 ? 'large' : ''}`}><div class="shout"><h1>${s.teams[s.side].name} wins ${s.teams[s.side].wins} to ${s.teams[1 - s.side].wins}</h1><p>${s.teams[s.side].ids.length > 12 ? `${s.teams[s.side].ids.length} teammates pulled together` : list(s.teams[s.side].ids.map((id) => who(id).name))}</p></div>
+    <section class="patch"><h2>Best rhythm</h2><${ArenaRanking} items=${s.rhythm} who=${who} at=${s.resultsAt} score=${(r) => `${r.percent}%`} /></section></main>`;
 }

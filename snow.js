@@ -17,6 +17,22 @@ const PLACES = [300, 150, 75];
 
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 
+// A single ring gets crowded beyond 24. A stagger-free grid leaves room for
+// every player's sprite and avoids the trees before the countdown begins.
+export function snowSpawns(count) {
+  if (count <= 24) return Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * 2 * Math.PI + 0.3;
+    return [ARENA.w / 2 + Math.cos(angle) * 640, ARENA.h / 2 + Math.sin(angle) * 340];
+  });
+  const spots = [];
+  for (let row = 0; row < 7; row++) for (let col = 0; col < 10; col++) {
+    const x = 100 + col * 1400 / 9;
+    const y = 90 + row * 120;
+    if (ARENA.trees.every(([tx, ty]) => Math.hypot(x - tx, y - ty) >= ARENA.size + ARENA.treeSize + 10)) spots.push([x, y]);
+  }
+  return shuffle(spots).slice(0, count);
+}
+
 export const snow = {
   startSnow() {
     this.snowRound(1, new Map());
@@ -25,11 +41,13 @@ export const snow = {
   snowRound(round, totals) {
     const ids = shuffle(this.online().map((p) => p.id));
     if (ids.length < 2) return this.lobby();
+    const spawns = snowSpawns(ids.length);
     const fighters = new Map(ids.map((id, i) => {
-      const angle = (i / ids.length) * 2 * Math.PI + 0.3;
-      return [id, { x: ARENA.w / 2 + Math.cos(angle) * 640, y: ARENA.h / 2 + Math.sin(angle) * 340, dx: 0, dy: 0, fx: -Math.cos(angle), fy: -Math.sin(angle), lives: LIVES, firing: false, queued: false, hurtAt: 0, threwAt: 0, coldAt: 0, goneAt: 0, hits: 0 }];
+      const [x, y] = spawns[i];
+      const angle = Math.atan2(y - ARENA.h / 2, x - ARENA.w / 2);
+      return [id, { x, y, number: i + 1, dx: 0, dy: 0, fx: -Math.cos(angle), fy: -Math.sin(angle), lives: LIVES, firing: false, queued: false, hurtAt: 0, threwAt: 0, coldAt: 0, goneAt: 0, hits: 0 }];
     }));
-    this.go({ type: 'snow', phase: 'countdown', round, rounds: ROUNDS, fighters, balls: [], drops: [], events: [], out: [], totals }, pace(4000), () => {
+    this.go({ type: 'snow', phase: 'countdown', round, rounds: ROUNDS, fighters, balls: [], drops: [], events: [], out: [], totals }, pace(ids.length > 24 ? 7000 : 4000), () => {
       const now = Date.now();
       this.go({ ...this.scene, phase: 'play', startedAt: now, tickAt: now });
       this.ticker = setInterval(() => this.snowTick(), TICK_MS);
@@ -38,7 +56,7 @@ export const snow = {
 
   snowMove(id, x, y) {
     const f = this.scene.type === 'snow' && this.scene.fighters?.get(id);
-    if (!f || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (!f || !f.lives || !['countdown', 'play'].includes(this.scene.phase) || !this.players.get(id)?.connected || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const length = Math.hypot(x, y);
     const scale = length > 1 ? 1 / length : 1;
     f.dx = x * scale;
@@ -49,7 +67,7 @@ export const snow = {
   /** Held down, it keeps throwing. A quick tap always gets its one throw, even in the middle of a reload. */
   snowFire(id, on) {
     const f = this.scene.type === 'snow' && this.scene.fighters?.get(id);
-    if (!f) return;
+    if (!f || !['countdown', 'play'].includes(this.scene.phase) || !this.players.get(id)?.connected) return;
     f.firing = on === true;
     if (f.firing) this.snowThrow(id);
   },
@@ -58,7 +76,7 @@ export const snow = {
     const s = this.scene;
     const f = s.type === 'snow' && s.phase === 'play' && s.fighters.get(id);
     const now = Date.now();
-    if (!f) return;
+    if (!f || !this.players.get(id)?.connected) return;
     if (now - f.threwAt < (f.lives ? RELOAD_MS : DROP_RELOAD_MS)) {
       if (tapped) f.queued = true; // save it for the moment the reload is over
       return;
@@ -148,6 +166,7 @@ export const snow = {
       if (f.firing || f.queued) this.snowThrow(id, false);
     }
 
+    const targets = standing();
     s.balls = s.balls.filter((ball) => {
       const step = BALL * dt;
       ball.x += ball.vx * dt;
@@ -155,25 +174,35 @@ export const snow = {
       ball.left -= step;
       if (ball.left < 0 || ball.x < 0 || ball.y < 0 || ball.x > ARENA.w || ball.y > ARENA.h) return false;
       if (ARENA.trees.some(([tx, ty]) => Math.hypot(ball.x - tx, ball.y - ty) < ARENA.treeSize)) { s.events.push(['puff', Math.round(ball.x), Math.round(ball.y)]); return false; }
-      const struck = standing().find(([id, f]) => id !== ball.by && now - f.hurtAt > SAFE_MS && Math.hypot(f.x - ball.x, f.y - ball.y) < ARENA.size + 13);
+      const struck = targets.find(([id, f]) => f.lives > 0 && id !== ball.by && now - f.hurtAt > SAFE_MS && Math.hypot(f.x - ball.x, f.y - ball.y) < ARENA.size + 13);
       if (struck) this.snowHurt(struck[0], ball.by);
       return !struck;
     });
     s.drops = s.drops.filter((drop) => {
       if (now < drop.at) return true;
       s.events.push(['boom', Math.round(drop.x), Math.round(drop.y)]);
-      for (const [id, f] of standing()) if (now - f.hurtAt > SAFE_MS && Math.hypot(f.x - drop.x, f.y - drop.y) < ARENA.drop) this.snowHurt(id, drop.by);
+      for (const [id, f] of targets) if (f.lives > 0 && now - f.hurtAt > SAFE_MS && Math.hypot(f.x - drop.x, f.y - drop.y) < ARENA.drop) this.snowHurt(id, drop.by);
       return false;
     });
 
-    this.onTick(this.snowState([safeX, safeY]), false);
-    s.events = [];
-    if (standing().length < 2) this.snowRoundEnd();
+    const finished = standing().length < 2;
+    // Keep collision detection at 30 Hz. In a crowd send every other frame
+    // to the interpolating TV canvases, retaining effects until delivered.
+    if (s.fighters.size <= 24 || !s.sentAt || now - s.sentAt >= 60 || finished) {
+      this.onTick(this.snowState([safeX, safeY]), false);
+      s.sentAt = now;
+      s.events = [];
+    }
+    if (finished) this.snowRoundEnd();
   },
 
   snowState(safe = [ARENA.w / 2, ARENA.h / 2]) {
     const s = this.scene;
     const now = Date.now();
+    if (s.startedAt) {
+      const left = 1 - clamp((now - s.startedAt - STORM_MS * 0.15) / (STORM_MS * 0.85), 0, 1);
+      safe = [ARENA.w / 2 * left, ARENA.h / 2 * left];
+    }
     return {
       f: Object.fromEntries([...s.fighters].map(([id, f]) => [id, [Math.round(f.x), Math.round(f.y), +f.fx.toFixed(2), +f.fy.toFixed(2), f.lives, now - f.hurtAt < SAFE_MS ? 1 : 0, f.coldAt ? 1 : 0]])),
       b: s.balls.map((b) => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy)]),
@@ -198,14 +227,14 @@ export const snow = {
     if (s.round < s.rounds) return this.go(next, pace(5000), () => this.snowRound(s.round + 1, s.totals));
     const ranking = [...s.totals].filter(([id]) => this.players.has(id)).map(([id, t]) => ({ id, ...t })).sort((a, b) => b.points - a.points);
     if (!ranking.length) return this.lobby();
-    this.go(next, pace(4000), () => this.go({ type: 'snow', phase: 'results', ranking }));
+    this.go(next, pace(4000), () => this.go({ type: 'snow', phase: 'results', ranking, resultsAt: Date.now() }));
   },
 
   snowView(viewer, base) {
     const s = this.scene;
-    if (s.phase === 'results') return { ...base, ranking: s.ranking };
+    if (s.phase === 'results') return { ...base, ranking: s.ranking, resultsAt: s.resultsAt };
     const mine = s.fighters.get(viewer);
-    const view = { ...base, playing: !!mine, lives: mine?.lives ?? 0, standing: [...s.fighters.values()].filter((f) => f.lives > 0).length };
+    const view = { ...base, playing: !!mine, number: mine?.number, total: s.fighters.size, lives: mine?.lives ?? 0, standing: [...s.fighters.values()].filter((f) => f.lives > 0).length };
     if (viewer === 'host') Object.assign(view, { arena: ARENA, state: this.snowState(), fighters: [...s.fighters.keys()] });
     if (s.phase === 'roundend') Object.assign(view, { order: s.order, gains: s.gains });
     return view;

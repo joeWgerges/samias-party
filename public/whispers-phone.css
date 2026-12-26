@@ -111,3 +111,8 @@
 .whisper-quick-grid .whisper-story-thumb { width: 100%; height: 3em; }
 .whisper-quick-grid .whisper-story-copy .whisper-story-original { font-size: .74em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .whisper-quick-grid .whisper-story-original small, .whisper-quick-grid .whisper-story-final { display: none; }
+
+/* Large rooms keep all numbered votes reachable without loading 49 drawings. */
+.whisper-phone .whisper-number-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.whisper-number-grid button { min-height:3.4em; align-content:center; padding:.5em .2em; }
+.whisper-number-grid .whisper-story-copy strong { font-size:.86em; }

@@ -87,3 +87,24 @@
   .host:has(.lobby) .stage { min-height: 100dvh; height: auto; }
   .host .lobby { min-height: 40em; }
 }
+
+/* Twenty seats at a time keep names and points readable on the TV.
+   The main TV can pin the complete list for reviewing or removing seats. */
+.host .lobby .large-roster .guests-top { flex-wrap: wrap; gap: .28em .8em; }
+.host .lobby .large-roster .guests-top h2 { margin: 0; }
+.roster-count, .roster-range, .roster-toggle { font: 700 .77em/1.2 Body, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.roster-range { color: var(--ink-soft); }
+.roster-toggle { padding: .44em .85em; background: var(--pine); color: var(--cream); border-radius: 8px; position: relative; z-index: 1; }
+.host .lobby .large-roster ul.many {
+  height: 7.92em; grid-auto-rows: 1.45em; gap: .14em .85em; align-items: center;
+}
+.host .lobby .large-roster ul.many li { min-width: 0; }
+.host .lobby .large-roster.show-all ul.many { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.host .lobby .show-all ul.many li { padding-right: 1.55em; }
+.host .lobby .show-all ul.many li .kick {
+  right: 0; opacity: 1; border-radius: 50%; width: 1.35em; height: 1.35em;
+  line-height: 1em; background: var(--cream-dim); padding: 0; color: var(--wool); font-weight: 700;
+}
+@media (max-width: 680px) and (orientation: portrait) {
+  .host .lobby .large-roster ul.many { height: 16.2em; }
+}

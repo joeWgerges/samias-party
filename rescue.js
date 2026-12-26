@@ -1,5 +1,6 @@
 import { shuffle } from './util.js';
 import { RESCUE_STATIONS, RESCUE_MISSIONS } from './public/rescue-shared.js';
+const SQUAD_NAMES = ['Snowflakes', 'Jingle bells', 'Candy canes', 'Shooting stars', 'Snowmen', 'Reindeer', 'Gingerbread', 'Northern lights', 'Polar bears', 'Holly leaves', 'Toy makers', 'Sleigh riders', 'Christmas stars'];
 const TASK_MS = [18_000, 15_000, 12_000];
 const signature = (p) => p.scene.roster.filter(id => p.players.get(id)?.connected).sort().join(',');
 export const rescue = {
@@ -23,7 +24,7 @@ export const rescue = {
     if (ids.length < 2) return;
     const oldCompleted = s.completed;
     const count = Math.ceil(ids.length / 4);
-    s.pods = Array.from({ length: count }, (_, i) => ({ id: i, name: ['Snowflakes', 'Jingle bells', 'Candy canes', 'Shooting stars', 'Snowmen', 'Reindeer'][i], ids: [], completed: 0, goal: 0 }));
+    s.pods = Array.from({ length: count }, (_, i) => ({ id: i, name: SQUAD_NAMES[i] ?? `Rescue crew ${i + 1}`, ids: [], completed: 0, goal: 0 }));
     ids.forEach((id, i) => s.pods[i % count].ids.push(id));
     s.tasks.clear();
     // Share credit across rebuilt squads without dropping a repair when
@@ -70,7 +71,11 @@ export const rescue = {
     const prior = s.revision;
     for (const [id, task] of [...s.tasks]) {
       if (Date.now() < task.expiresAt) continue;
-      s.health = Math.max(0, s.health - Math.ceil(6 / s.pods.length));
+      // Preserve small-room difficulty; large rooms share the same damage budget.
+      s.missDebt = (s.missDebt ?? 0) + (s.roster.length > 24 ? 6 / s.pods.length : Math.ceil(6 / s.pods.length));
+      const damage = Math.floor(s.missDebt + 1e-9);
+      s.missDebt -= damage;
+      s.health = Math.max(0, s.health - damage);
       s.events.push({ n: ++s.revision, id, kind: 'miss', at: Date.now() });
       s.events = s.events.slice(-5);
       if (!s.health) return this.rescueResults(false);

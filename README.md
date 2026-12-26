@@ -2,7 +2,7 @@
 
 **Merry Christmas for all of you from Queena - Gracie - Valia - Joe**
 
-[Start a party on the main TV](https://samiasparty.com/host) and share the four-letter room code. [Join on another TV](https://samiasparty.com/screen) or [play on a phone](https://samiasparty.com/join). One room supports 10 TVs and 24 players. The main TV approves up to nine extra screens and chooses one phone admin. Multiple TVs can request access together. Samia’s Party includes 24 games, with eight picture and sound games for kids who don’t read yet.
+[Start a party on the main TV](https://samiasparty.com/host) and share the four-letter room code. [Join on another TV](https://samiasparty.com/screen) or [play on a phone](https://samiasparty.com/join). One room supports 10 TVs and 50 phone players. The main TV approves up to nine extra screens and chooses one phone admin. Multiple TVs can request access together. Samia’s Party includes 24 games, with eight picture and sound games for kids who don’t read yet.
 
 ## Run Locally
 

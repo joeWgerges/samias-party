@@ -1,5 +1,5 @@
 import { html, useEffect, useLayoutEffect } from '/vendor/preact.js';
-import { useSeconds, byId, Person, Knit, list, ordinal } from '/shared.js';
+import { useSeconds, useTVPage, byId, Person, Knit, list, ordinal } from '/shared.js';
 import { speak, hush, sfx } from '/sound.js';
 
 // Kids play at their own pace. The question belongs on that phone only.
@@ -50,15 +50,17 @@ function ClueClock({ s }) {
     <b class=${'timer' + (seconds <= 3 ? ' low' : '')}>${seconds}</b></div>`;
 }
 
-function ResultList({ view }) {
+function ResultList({ view, phone = false }) {
   const { ranking, phase } = view.scene;
   const who = byId(view);
   const final = phase === 'results';
   const rows = final ? ranking : ranking.filter((r) => r.place);
+  const page = useTVPage(view, rows, phone ? Math.max(1, rows.length) : 16, 8000);
+  const large = view.players.length > 24 && !phone;
   if (!rows.length) return html`<div class="clue-nobody"><${Knit} name="clues" color="#8E1F2F" /><h2>No correct guesses this time.</h2></div>`;
-  return html`<ol class=${'clue-list' + (rows.length > 9 ? ' many' : '')}>
-    ${rows.map((r) => html`<li key=${r.id} class=${(final ? r.points === ranking[0].points && r.points > 0 : r.place === 1) ? 'best' : ''}>
-      <${Person} p=${who(r.id)} /><small>${final ? r.right + ' right' : 'Hint ' + r.hint}</small>
+  return html`${page.pages > 1 && html`<p class="clue-page-note">${final ? 'Places' : 'Correct guesses'} ${page.start + 1}–${page.start + page.items.length} · Page ${page.page + 1} of ${page.pages} · Auto-changing</p>`}<ol class=${'clue-list' + (rows.length > 9 ? ' many' : '') + (large ? ' clue-large-list' : '')}>
+    ${page.items.map((r, i) => html`<li key=${r.id} class=${(final ? r.points === ranking[0].points && r.points > 0 : r.place === 1) ? 'best' : ''}>
+      ${large && html`<span class="clue-place">${final ? page.start + i + 1 : r.place}</span>`}<${Person} p=${who(r.id)} /><small>${final ? r.right + ' right' : 'Hint ' + r.hint}</small>
       <b>${final ? '' : '+'}${r.points}</b>
     </li>`)}
   </ol>`;
@@ -72,14 +74,14 @@ function Final({ view, phone }) {
   const mine = s.ranking.find((r) => r.id === view.me?.id);
   const winner = !top ? 'Try another mystery!' : winners.length > 2 ? `${winners.length} tied for first`
     : winners.length === 2 ? 'A tie for first!' : who(winners[0].id).name + ' wins!';
-  return html`<main class=${phone ? 'screen clue-phone clue-final' : 'clue-tv clue-final'}>
+  return html`<main class=${phone ? 'screen clue-phone clue-final' : `clue-tv clue-final ${view.players.length > 24 ? 'clue-large' : ''}`}>
     <div class="clue-victory">
       <${Knit} name="star" color="#F2C15C" />
       <p class="kicker">Bible Clue Race</p><h1>${winner}</h1>
       ${top > 0 && winners.length === 2 && html`<p>${list(winners.map((r) => who(r.id).name))}</p>`}
       <p>${mine ? `You earned ${mine.points} points and guessed first ${mine.firsts} ${mine.firsts === 1 ? 'time' : 'times'}.` : top ? top + ' winning points' : 'No correct guesses yet.'}</p>
     </div>
-    <section class="patch"><${ResultList} view=${view} /></section>
+    <section class="patch"><${ResultList} view=${view} phone=${phone} /></section>
   </main>`;
 }
 
@@ -100,7 +102,7 @@ export function ClueTV({ view, sound }) {
   if (s.phase === 'results') return html`<${Final} view=${view} />`;
   const over = s.phase === 'reveal';
   const first = over && s.ranking.find((r) => r.place === 1);
-  return html`<main class=${'clue-tv clue-' + s.phase}>
+  return html`<main class=${'clue-tv clue-' + s.phase + (view.players.length > 24 ? ' clue-large' : '')}>
     <header><div><p class="kicker">Bible Clue Race · Mystery ${s.round} of ${s.rounds}</p>
       <h1>${over ? s.answer : mystery(s)}</h1></div>
       ${!over && html`<${ClueClock} s=${s} />`}

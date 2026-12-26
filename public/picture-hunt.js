@@ -1,9 +1,20 @@
 import { html, useEffect, useState } from '/vendor/preact.js';
-import { Person, byId } from '/shared.js';
+import { Person, byId, serverNow } from '/shared.js';
 import { HUNT_HOMES } from '/picture-hunt-data.js';
 
 function HomeArt({ home, small = false }) {
   const cabin = home === 'cabin';
+  const extra = {
+    castle: html`<path d="M38 124V53H55V69H70V53H87V124M134 124V53H151V69H166V53H183V124" fill="#9f9cca"/><path d="M68 124V78H151V124" fill="#b9b7dc"/><path d="M94 124V104A16 16 0 0 1 126 104V124" fill="#57537e"/><path d="M47 54V24L75 35L47 44M175 54V24L147 35L175 44" fill="#db758b"/>`,
+    igloo: html`<path d="M28 123A82 82 0 0 1 192 123Z" fill="#e6f5fb"/><path d="M38 85H182M61 57H159M31 109H188M77 43L68 85L65 122M141 43L153 85L157 123M103 42V85M109 85V123" fill="none" stroke="#8db9d0"/><path d="M83 125V107A27 27 0 0 1 137 107V125" fill="#90bdcf"/><path d="M97 125V108A13 13 0 0 1 123 108V125" fill="#355675"/>`,
+    lighthouse: html`<path d="M75 125L88 49H132L145 125Z" fill="#fff5da"/><path d="M82 77H138L143 97H79Z" fill="#e56959"/><path d="M84 49V27H136V49Z" fill="#ffe58a"/><path d="M78 27L110 9L142 27Z" fill="#cf584c"/><path d="M99 125V106H121V125" fill="#385972"/><path d="M79 38L34 24M141 38L185 24" stroke="#e9bd42" stroke-width="8"/><path d="M21 132Q43 119 65 132T109 132T153 132T197 132" fill="none" stroke="#61a4c0" stroke-width="7"/>`,
+    mushroom: html`<path d="M79 75H141L148 127H72Z" fill="#f7e3b2"/><path d="M27 80Q36 14 109 14Q182 14 193 80Z" fill="#dc6255"/><circle cx="74" cy="47" r="13" fill="#fff2d6"/><circle cx="135" cy="40" r="12" fill="#fff2d6"/><circle cx="161" cy="65" r="9" fill="#fff2d6"/><path d="M98 127V109A12 12 0 0 1 122 109V127" fill="#647d59"/>`,
+    windmill: html`<path d="M69 127L87 58H133L151 127Z" fill="#e1bc8a"/><path d="M76 58L110 34L144 58Z" fill="#7d74a4"/><g fill="#f8f3d9"><path d="M111 62L61 15L48 31L102 70ZM111 62L158 15L172 31L119 70ZM111 62L160 108L146 122L103 70ZM111 62L62 109L48 95L103 55Z"/></g><circle cx="110" cy="63" r="10" fill="#8f7150"/><path d="M101 127V107H121V127" fill="#6b607f"/>`,
+    tent: html`<path d="M25 126L108 24L192 126Z" fill="#e6a646"/><path d="M108 24L133 126H192Z" fill="#ba7547"/><path d="M68 126L108 57L140 126Z" fill="#4e7265"/><path d="M108 57V126" stroke="#f7e5b9"/><path d="M22 126H196M37 126L17 135M180 126L204 135" fill="none"/>`,
+    boat: html`<path d="M23 95H197L171 126H55Z" fill="#ad7153"/><path d="M62 95V54H137V95" fill="#f3d6a0"/><path d="M51 54L99 24L147 54Z" fill="#5a9a9d"/><path d="M78 70H96V86H78ZM108 70H127V86H108Z" fill="#74b1c2"/><path d="M157 95V21L193 79H157" fill="#fff1cc"/><path d="M17 133Q40 121 63 133T109 133T155 133T201 133" fill="none" stroke="#5596b1" stroke-width="6"/>`,
+    rocket: html`<path d="M84 103V58Q84 25 110 11Q136 25 136 58V103Z" fill="#f1f0df"/><path d="M84 75L60 112H84ZM136 75L160 112H136Z" fill="#d97176"/><path d="M91 103L101 131L110 115L119 131L129 103" fill="#e7af45"/><circle cx="110" cy="59" r="17" fill="#78b6cf"/><path d="M84 33Q109 22 136 33" fill="#d97176"/>`,
+  }[home];
+  if (extra) return html`<svg class=${`pg-hunt-home-art${small ? ' pg-hunt-small-art' : ''}`} viewBox="0 0 220 145" role="img" aria-label=${HUNT_HOMES.find(row => row.id === home)?.name}><rect x="2" y="2" width="216" height="141" rx="25" fill=${{ castle: '#ded9ef', igloo: '#d6e9f4', lighthouse: '#d8eaf0', mushroom: '#deebca', windmill: '#e5dff2', tent: '#e1ebc5', boat: '#cde4e9', rocket: '#dddaf0' }[home]}/><g stroke="#50615e" stroke-width="3" stroke-linejoin="round">${extra}</g></svg>`;
   return html`<svg class=${`pg-hunt-home-art${small ? ' pg-hunt-small-art' : ''}`} viewBox="0 0 220 145" role="img" aria-label=${cabin ? 'Tree cabin' : 'Pyramid home'}>
     <rect x="2" y="2" width="216" height="141" rx="25" fill=${cabin ? '#d6e8df' : '#f8df9b'} />
     <circle cx="180" cy="30" r="14" fill=${cabin ? '#fff7df' : '#e5a323'} />
@@ -39,20 +50,41 @@ function MimeArt() {
   return html`<svg viewBox="0 0 80 70" role="img" aria-label="Mime the object"><circle cx="40" cy="16" r="10" fill="#f1d49b" stroke="#3e5e58" stroke-width="3"/><path d="M40 28V49M40 32L23 38L13 24M40 32L57 38L67 24M40 49L26 65M40 49L54 65" fill="none" stroke="#3e5e58" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 14L19 9M57 14L63 9M7 39L3 41M73 39L77 41" stroke="#c08739" stroke-width="3" stroke-linecap="round"/></svg>`;
 }
 
-function HomeCard({ row, view, setup = false }) {
+function HomeCard({ row, view, setup = false, compact = false, page = 0 }) {
   const who = byId(view);
+  const pageSize = compact ? 2 : row.members.length > 24 ? 8 : 24;
+  const pageCount = Math.max(1, Math.ceil(row.members.length / pageSize));
+  const currentPage = page % pageCount;
+  const members = row.members.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   return html`<section class=${`pg-hunt-home-card${row.found ? ' pg-hunt-is-found' : ''}`} data-hunt-team=${row.id} aria-label=${`${row.name}${row.found ? ', found' : ''}`}>
-    <${HomeArt} home=${row.id}/><div class="pg-hunt-team-state">${setup ? html`<span aria-label=${`${row.members.length} players`}>${row.members.length} <span aria-hidden="true">👤</span></span>` : html`<${Check} success=${row.found}/>`}</div>
-    <div class="pg-hunt-players">${row.members.map(id => html`<${Person} key=${id} p=${who(id)}/>`)}${!row.members.length && html`<span class="pg-hunt-empty" aria-label="No players in this home">—</span>`}</div>
+    <${HomeArt} home=${row.id}/><div class="pg-hunt-team-state">${(setup || compact || row.members.length > 24) && html`<span aria-label=${`${row.members.length} players`}>${row.members.length} <span aria-hidden="true">👤</span></span>`}${!setup && html`<${Check} success=${row.found}/>`}</div>
+    <div class="pg-hunt-players">${members.map(id => html`<${Person} key=${id} p=${who(id)}/>`)}${!row.members.length && html`<span class="pg-hunt-empty" aria-label="No players in this home">—</span>`}</div>
+    ${pageCount > 1 && html`<div class="pg-hunt-member-page" aria-label=${`Home members page ${currentPage + 1} of ${pageCount}`}>${currentPage + 1} / ${pageCount}</div>`}
   </section>`;
 }
 
 export function HuntTV({ view }) {
   const s = view.scene, setup = s.phase === 'setup', end = s.phase === 'roundEnd';
-  return html`<div class=${`pg-hunt-tv pg-hunt-${s.phase}`} data-hunt-phase=${s.phase}>
-    <div class="pg-hunt-scene-heading" aria-live="polite">${setup ? html`<span class="pg-hunt-setup-symbols" aria-label="Choose your home on your phone">📱 <span aria-hidden="true">→</span> 🏡</span><p>Choose your home</p>` : html`<div class="pg-hunt-find-medallion"><${FindArt} find=${s.find}/></div><p>${end ? (s.outcome?.both ? 'Both homes found it!' : s.outcome?.any ? 'A treasure found!' : 'Try the next treasure') : 'Find it or mime it'}</p>`}</div>
-    <div class="pg-hunt-households">${s.homes.map(row => html`<${HomeCard} key=${row.id} row=${row} view=${view} setup=${setup}/>`)}<span class="pg-hunt-link" aria-hidden="true">${end && s.outcome?.both ? '★' : '⋯'}</span></div>
-    ${setup ? html`<div class="pg-hunt-shared-note"><span aria-hidden="true">👪 + 👪</span><span>Same home? Choose the same picture. A video call is optional.</span></div>` : html`<div class="pg-hunt-shared-note"><span aria-hidden="true">${end ? (s.outcome?.both ? '⭐ + ⭐' : '✨') : '👀 → 👪 → ✓'}</span><span>${end ? (s.outcome?.both ? '+150 each in both homes' : s.outcome?.any ? '+100 each in the home that found it' : 'No points this time') : 'Stay nearby. Show your find, then one person taps ✓ for your home.'}</span></div>`}
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (s.paused) return;
+    let timer;
+    const schedule = () => {
+      const elapsed = Math.max(0, s.durationMs - Math.max(0, s.endsAt - serverNow()));
+      timer = setTimeout(() => { tick(value => value + 1); schedule(); }, 4000 - elapsed % 4000 + 10);
+    };
+    schedule();
+    return () => clearTimeout(timer);
+  }, [s.endsAt, s.durationMs, s.paused]);
+  const elapsed = s.paused ? s.durationMs - s.remainingMs : s.durationMs - Math.max(0, s.endsAt - serverNow());
+  const page = Math.floor(Math.max(0, elapsed) / 4000);
+  const compact = s.homes.length > 2;
+  const together = s.outcome?.all ?? s.outcome?.both;
+  const togetherLabel = s.occupied === 2 ? 'Both homes found it!' : 'All homes found it!';
+  return html`<div class=${`pg-hunt-tv pg-hunt-${s.phase}${compact ? ' pg-hunt-many-homes' : ''}`} data-hunt-phase=${s.phase}>
+    <div class="pg-hunt-scene-heading" aria-live="polite">${setup ? html`<span class="pg-hunt-setup-symbols" aria-label="Choose your home on your phone">📱 <span aria-hidden="true">→</span> 🏡</span><p>Choose your home</p>` : html`<div class="pg-hunt-find-medallion"><${FindArt} find=${s.find}/></div><p>${end ? (together ? togetherLabel : s.outcome?.any ? 'A treasure found!' : 'Try the next treasure') : 'Find it or mime it'}</p>`}</div>
+    <div class="pg-hunt-households">${s.homes.map(row => html`<${HomeCard} key=${row.id} row=${row} view=${view} setup=${setup} compact=${compact} page=${page}/>`)}<span class="pg-hunt-link" aria-hidden="true">${end && together ? '★' : '⋯'}</span></div>
+    ${setup ? html`<div class="pg-hunt-shared-note"><span aria-hidden="true">👪 + 👪</span><span>Same home? Choose the same picture. A video call is optional.</span></div>` : html`<div class="pg-hunt-shared-note"><span aria-hidden="true">${end ? (together ? '⭐ + ⭐' : '✨') : '👀 → 👪 → ✓'}</span><span>${end ? (together ? '+150 each in every ready home' : s.outcome?.any ? '+100 each in every ready home' : 'No points this time') : 'Stay nearby. Show your find, then one person taps ✓ for your home.'}</span></div>`}
   </div>`;
 }
 
@@ -60,7 +92,7 @@ export function HuntPhone({ view, send }) {
   const s = view.scene, setup = s.phase === 'setup', end = s.phase === 'roundEnd';
   const myHome = s.homes.find(home => home.id === s.home);
   const myAward = s.outcome?.awards?.find(award => award.id === view.me?.id);
-  if (setup) return html`<div class="pg-hunt-phone pg-hunt-phone-setup" data-hunt-phase="setup"><div class="pg-hunt-phone-symbols" aria-hidden="true">📱 → 🏡</div><p>Tap your home</p><div class="pg-hunt-home-select">${HUNT_HOMES.map(home => html`<button key=${home.id} class=${s.home === home.id ? 'pg-hunt-home-chosen' : ''} data-hunt-home=${home.id} aria-label=${`Choose ${home.name}`} aria-pressed=${s.home === home.id} disabled=${s.paused} onClick=${() => send({ action: 'home', home: home.id })}><${HomeArt} home=${home.id}/><span class="pg-hunt-choice-indicator" aria-hidden="true">${s.home === home.id ? '✓' : '○'}</span></button>`)}</div><p class="pg-hunt-phone-note">Your household picks the same picture.</p>${s.home && html`<div class="pg-hunt-selected-team" role="status"><span aria-hidden="true">✓</span> ${myHome?.members.length ?? 1} <span aria-label="people in your home">👤</span></div>`}</div>`;
+  if (setup) return html`<div class="pg-hunt-phone pg-hunt-phone-setup" data-hunt-phase="setup"><div class="pg-hunt-phone-symbols" aria-hidden="true">📱 → 🏡</div><p>Tap your home</p><div class="pg-hunt-home-select">${s.homes.map(home => html`<button key=${home.id} class=${s.home === home.id ? 'pg-hunt-home-chosen' : ''} data-hunt-home=${home.id} aria-label=${`Choose ${home.name}`} aria-pressed=${s.home === home.id} disabled=${s.paused} onClick=${() => send({ action: 'home', home: home.id })}><${HomeArt} home=${home.id}/><span class="pg-hunt-choice-indicator" aria-hidden="true">${s.home === home.id ? '✓' : '○'}</span></button>`)}</div><p class="pg-hunt-phone-note">Your household picks the same picture.</p>${s.home && html`<div class="pg-hunt-selected-team" role="status"><span aria-hidden="true">✓</span> ${myHome?.members.length ?? 1} <span aria-label="people in your home">👤</span></div>`}</div>`;
   if (end) return html`<div class="pg-hunt-phone pg-hunt-phone-end" data-hunt-phase="roundEnd"><${FindArt} find=${s.find}/><div class="pg-hunt-phone-result" role="status"><span aria-hidden="true">${myAward ? '⭐' : '✨'}</span><strong>${myAward ? `+${myAward.points}` : 'Next treasure!'}</strong></div><div class="pg-hunt-phone-team-results">${s.homes.filter(home => home.members.length).map(home => html`<div key=${home.id}><${HomeArt} home=${home.id} small/><${Check} success=${home.found}/></div>`)}</div></div>`;
   return html`<div class="pg-hunt-phone pg-hunt-phone-active" data-hunt-phase="hunt"><${FindArt} find=${s.find}/>${myHome ? html`<div class="pg-hunt-your-home"><${HomeArt} home=${myHome.id} small/>${s.found ? html`<${Check}/><span>Ready!</span>` : html`<span aria-hidden="true">→ 👪 → ✓</span>`}</div>${s.found ? html`<div class="pg-hunt-phone-ready" role="status"><span aria-hidden="true">✓</span><p>Your home is ready.</p></div>` : html`<div class="pg-hunt-actions"><button class="pg-hunt-found-button" data-hunt-action="found" aria-label="We found it and showed our home" disabled=${s.paused} onClick=${() => send({ action: 'found', method: 'found' })}><${Check}/><span>Found it</span></button><button class="pg-hunt-mime-button" data-hunt-action="mime" aria-label="We mimed it for our home" disabled=${s.paused} onClick=${() => send({ action: 'found', method: 'mime' })}><${MimeArt}/><span>Mime it</span></button></div><p class="pg-hunt-phone-note">Stay nearby. Show it or act it out, then tap.</p>`}` : html`<div class="pg-hunt-no-home" role="status"><span aria-hidden="true">🏡 ⏳</span><p>Pick your home before the next treasure.</p></div>`}</div>`;
 }

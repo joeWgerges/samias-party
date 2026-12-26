@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { gzipSync } from 'node:zlib';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -6,6 +7,7 @@ import { connectStore, trackScores, scoreCodec } from './score-store.js';
 import { fileURLToPath } from 'node:url';
 import { createDashboardAccess, dashboardConfigured } from './dashboard-access.js';
 import { createDashboardStats } from './dashboard-stats.js';
+import { createViewStream } from './view-stream.js';
 import { MAX_TVS } from './public/room-limits.js';
 import { createScreenPairing } from './screen-pairing.js';
 import { applyOwnerRecovery } from './room-recovery.js';
@@ -14,6 +16,19 @@ import { WebSocketServer } from 'ws';
 import qrcode from 'qrcode-generator';
 import { Party, MAX_PLAYERS } from './game.js';
 import { toSvg } from './public/ink.js';
+
+// Every device can request the same drawing. Encode each published SVG
+// once, without extending the lifetime of the underlying stroke array.
+const compressedArt = new WeakMap();
+function svgResponse(req, strokes) {
+  const acceptsGzip = (req.headers['accept-encoding'] ?? '').split(',').some(entry => {
+    const [encoding, preference] = entry.trim().toLowerCase().split(/\s*;\s*/);
+    return encoding === 'gzip' && (preference === undefined || Number(preference.replace(/^q=/, '')) > 0);
+  });
+  if (!acceptsGzip) return { body: toSvg(strokes), headers: {} };
+  if (!compressedArt.has(strokes)) compressedArt.set(strokes, gzipSync(toSvg(strokes), { level: 1 }));
+  return { body: compressedArt.get(strokes), headers: { 'content-encoding': 'gzip' } };
+}
 
 const PORT = Number(process.env.PORT) || 4477;
 const PUBLIC_APP_URL = (process.env.PUBLIC_APP_URL || process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : '')).replace(/\/+$/, '');
@@ -155,6 +170,11 @@ const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
 
 // Cache the room invitation and reuse one public frame per broadcast.
 // Host recovery data and players' private choices stay on their own sockets.
+function emitView(ws, view, backup, shared) {
+  const message = ws.viewStream ? ws.viewStream(view, backup, shared.signatures ??= {}) : { t: 'view', view, backup };
+  if (message) send(ws, message);
+}
+
 function pushView(room, ws, shared = {}) {
   if (ws.readyState !== 1) return;
   if (ws.isHost || ws.screenGrant) {
@@ -163,25 +183,27 @@ function pushView(room, ws, shared = {}) {
       room.links = { online: qr(url), url, wifi: null, tunnel: 'ready' };
     }
     const links = room.links;
-    const tv = shared.board ??= room.party.view('host');
+    const tv = shared.board ??= room.party.view('host', shared);
     if (ws.screenGrant) {
       if (!shared.display) {
         const { version, now, sceneId, players, games, scene, captainId } = tv;
-        shared.display = JSON.stringify({ t: 'view', view: {
-          screenOnly: true, version, now, sceneId, players, games, scene,
-          roomCode: room.code, links, controls: [], captainId,
-        } });
+        shared.display = { screenOnly: true, version, now, sceneId, players, games, scene,
+          roomCode: room.code, links, controls: [], captainId };
       }
-      return ws.send(shared.display);
+      if (ws.viewStream && tv.players.length > 24) return emitView(ws, shared.display, undefined, shared);
+      // Reset any previous incremental state if a large room shrinks.
+      if (ws.viewStream) ws.viewStream = createViewStream();
+      shared.encoded ??= JSON.stringify({ t: 'view', view: shared.display });
+      return ws.send(shared.encoded);
     }
     const backup = room.scores?.value && room.scores.value !== ws.lastBackup ? room.scores.value : undefined;
     if (backup) ws.lastBackup = backup;
-    send(ws, { t: 'view', backup, view: {
+    emitView(ws, {
       ...tv, roomCode: room.code, saveStatus: room.scores?.status,
       links, screens: screens.status(room),
-    } });
+    }, backup, shared);
   } else if (ws.playerId) {
-    send(ws, { t: 'view', view: { ...room.party.view(ws.playerId), roomCode: room.code } });
+    emitView(ws, { ...room.party.view(ws.playerId, shared), roomCode: room.code }, undefined, shared);
   }
 }
 
@@ -231,7 +253,14 @@ function createRoom(appUrl) {
 function sendLive(room, message, everyone = false) {
   const frame = JSON.stringify(message);
   for (const ws of room.sockets) {
-    if (ws.readyState === 1 && (ws.isHost || ws.screenGrant || (everyone && ws.playerId))) ws.send(frame);
+    if (ws.readyState !== 1) continue;
+    if (ws.isHost || ws.screenGrant) ws.send(frame);
+    else if (everyone && ws.playerId) {
+      if (message.t === 'race' && room.party.players.size > 24 && ws.viewStream) {
+        const mine = message.progress[ws.playerId];
+        if (mine) send(ws, { t: 'race', progress: { [ws.playerId]: mine } });
+      } else ws.send(frame);
+    }
   }
 }
 
@@ -249,6 +278,11 @@ function openRoom({ code, appUrl, hostDigest, activeAt, party: saved, screenGran
       for (const ws of room.sockets) if (ws.playerId === id) send(ws, msg);
     },
     onRace: progress => sendLive(room, { t: 'race', progress }, true),
+  });
+  // The host can run the hunt across all the homes already on screen.
+  // Additional displays are still approved by the host, never geolocated.
+  Object.defineProperty(room.party, 'pictureHomeCount', {
+    get: () => Math.max(2, 1 + screens.status(room).connected),
   });
   if (saved) room.party.restore(saved, { persistent: true });
   rooms.set(code, room);
@@ -359,6 +393,7 @@ function attach(room, ws, player) {
       other.close();
     }
   }
+  if (ws.viewStream) ws.viewStream = createViewStream();
   ws.playerId = player.id;
   activity(room);
   send(ws, { t: 'welcome', token: player.token, roomCode: room.code });
@@ -573,13 +608,14 @@ const server = createServer(function route(req, res) {
     const strokes = room?.party.gallery.get(art[2]);
     if (!strokes) return res.writeHead(404, corsHeaders(req)).end('Not found');
     if (art[3] === 'json') return sendJson(req, res, 200, strokes);
+    const svg = svgResponse(req, strokes);
     res.writeHead(200, {
       'content-type': 'image/svg+xml',
       'cache-control': 'private, max-age=86400',
       'content-security-policy': "default-src 'none'",
-      ...corsHeaders(req),
+      ...corsHeaders(req), ...svg.headers, vary: 'Origin, Accept-Encoding',
     });
-    return res.end(toSvg(strokes));
+    return res.end(svg.body);
   }
 
   // SPA / multi-page routes for local dev or single-host mode
@@ -622,6 +658,7 @@ wss.on('error', () => {});
 wss.on('connection', (ws, req) => {
   ws.on('error', () => {});
   const params = new URL(req.url, 'http://x').searchParams;
+  if (params.get('updates') === '1') ws.viewStream = createViewStream();
   const code = normalizeCode(params.get('room'));
   const missing = () => {
     send(ws, { t: 'missing' });

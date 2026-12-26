@@ -21,12 +21,18 @@ export const flick = {
     const here = this.online();
     if (here.length < 2) return this.lobby();
     for (const p of here) if (!runs.has(p.id)) runs.set(p.id, { points: 0, hits: 0, throws: 0, santa: 0 });
-    // Everyone gets their own spot along the bottom, and a new one each round.
+    // Shuffle shooting origins each round; large rooms share ten visible lanes.
     const ids = shuffle([...runs.keys()].filter((id) => this.players.has(id)));
-    const gap = Math.min(200, 1400 / Math.max(1, ids.length - 1));
-    const spots = new Map(ids.map((id, i) => [id, Math.round(FIELD.w / 2 + (i - (ids.length - 1) / 2) * gap)]));
+    const large = ids.length > 24;
+    const count = large ? 10 : ids.length;
+    const gap = Math.min(200, 1400 / Math.max(1, count - 1));
+    const xAt = (i) => Math.round(FIELD.w / 2 + (i - (count - 1) / 2) * gap);
+    const spots = new Map(ids.map((id, i) => [id, xAt(i % count)]));
+    // Shared, clearly visible origins; each phone matches a symbol and location rather than a tiny name.
+    const motifs = ['tree', 'snowflake', 'gift', 'star', 'bell', 'mitten', 'gingerbread', 'heart', 'snowman', 'husky'];
+    const lanes = large ? motifs.map((motif, i) => ({ x: xAt(i), motif, color: '#8E1F2F' })) : null;
     for (const run of runs.values()) run.threwAt = -RELOAD_MS;
-    this.go({ type: 'flick', phase: 'countdown', round, rounds: ROUNDS, runs, spots, targets: [], balls: [], events: [], made: 0 }, pace(5000), () => {
+    this.go({ type: 'flick', phase: 'countdown', round, rounds: ROUNDS, runs, spots, lanes, targets: [], balls: [], events: [], made: 0 }, pace(5000), () => {
       this.go({ ...this.scene, phase: 'play', startAt: Date.now(), spawnAt: 0, runnerAt: rand(4000, 8000), sentAt: 0, moved: true }, ROUND_MS + LANDING_MS, () => this.flickRoundEnd());
       this.flickTick();
       this.ticker = setInterval(() => this.flickTick(), TICK_MS);
@@ -97,7 +103,8 @@ export const flick = {
     }
     s.events.push([Math.round(at), struck?.[0] ?? 0, Math.round(ball.x), Math.round(ball.y), ball.by, gain]);
     s.moved = true;
-    this.onTell(ball.by, { t: 'landed', kind: struck?.[1] ?? null, gain, scores: this.flickScores(), power: +ball.p.toFixed(2) });
+    const scores = this.flickScores();
+    this.onTell(ball.by, { t: 'landed', kind: struck?.[1] ?? null, gain, ...(s.lanes ? { points: run.points, place: this.swipePlace(scores, ball.by) } : { scores }), power: +ball.p.toFixed(2) });
   },
 
   flickTick() {
@@ -115,6 +122,11 @@ export const flick = {
       for (let missing = keep - s.targets.length; missing > 0; missing--) this.flickSpawn(t);
       if (t > s.runnerAt) { this.flickSpawn(t, 'runner'); s.runnerAt = t + rand(7000, 11_000); }
       if (t >= s.spawnAt && s.targets.length < want) { this.flickSpawn(t); s.spawnAt = t + 160; }
+    }
+    if (s.lanes) {
+      this.swipeStandings(this.flickScores());
+      // Flight paths are interpolated on the TV; eight snapshots a second are enough in a crowd.
+      if (t - s.sentAt < 120) return;
     }
     if (!s.moved && t - s.sentAt < 500) return;
     this.onTick(this.flickState(), false);
@@ -150,8 +162,11 @@ export const flick = {
     const s = this.scene;
     if (s.phase === 'results') return { ...base, ranking: s.ranking };
     const here = [...s.spots].filter(([id]) => this.players.has(id));
-    const view = { ...base, playing: s.spots.has(viewer), scores: this.flickScores(), startAt: s.startAt ?? null, stopAt: s.phase === 'play' ? s.startAt + ROUND_MS : null };
-    if (viewer === 'host') Object.assign(view, { spots: Object.fromEntries(here), state: this.flickState() });
+    const scores = this.flickScores();
+    const personal = viewer !== 'host' && s.lanes;
+    const lane = s.lanes?.find(({ x }) => x === s.spots.get(viewer));
+    const view = { ...base, playing: s.spots.has(viewer), scores: personal ? { [viewer]: s.runs.get(viewer)?.points ?? 0 } : scores, ...(personal ? { place: this.swipePlace(scores, viewer), lane } : {}), startAt: s.startAt ?? null, stopAt: s.phase === 'play' ? s.startAt + ROUND_MS : null };
+    if (viewer === 'host') Object.assign(view, { spots: Object.fromEntries(here), ...(s.lanes ? { lanes: s.lanes } : {}), state: this.flickState() });
     return view;
   },
 };

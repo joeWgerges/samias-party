@@ -205,3 +205,8 @@
   .pg-snack-sneaking { animation: none; left: 40%; }
   .pg-snack-demo * { animation: none; }
 }
+.pg-snack-crowd { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.3em 0.7em; color: var(--ink); padding: 0.45em 1em; border-radius: 0.6em; background: #fff5ddee; text-align: center; }
+.pg-snack-crowd > span { font-size: 1.6em; }
+.pg-snack-crowd strong { font-size: 2em; white-space: nowrap; }
+.pg-snack-crowd small { font: 600 0.5em Body, sans-serif; color: var(--ink-soft); }
+.pg-snack-crowd p { width: 100%; font-size: 0.75em; }

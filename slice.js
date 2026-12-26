@@ -62,15 +62,37 @@ export const slice = {
     else { const stats = this.players.get(id)?.stats; if (stats) stats.presents++; }
     s.events.push([id, i, gain, chain]);
     s.moved = true;
-    return { t: 'cut', points: run.points };
+    return { t: 'cut', points: run.points, ...(s.runs.size > 24 ? { place: this.swipePlace(this.slicePoints(), id) } : {}) };
   },
 
   sliceTick() {
     const s = this.scene;
+    const scores = this.slicePoints();
+    if (s.runs.size > 24) this.swipeStandings(scores);
     if (!s.moved) return;
-    this.onTick({ p: this.slicePoints(), e: s.events }, true);
+    this.onTick({ p: scores, e: s.events }, s.runs.size <= 24);
     s.events = [];
     s.moved = false;
+  },
+
+  // Large rooms send constant-size personal standings instead of the full score map to every phone.
+  swipePlace(scores, id) {
+    return 1 + Object.values(scores).filter((points) => points > (scores[id] ?? 0)).length;
+  },
+
+  swipeStandings(scores) {
+    const s = this.scene;
+    if (Date.now() - (s.standingAt ?? 0) < 1000) return;
+    s.standingAt = Date.now();
+    s.standings ??= new Map();
+    for (const [id, points] of Object.entries(scores)) {
+      if (!this.players.get(id)?.connected) continue;
+      const place = this.swipePlace(scores, id);
+      const key = `${points}/${place}`;
+      if (s.standings.get(id) === key) continue;
+      s.standings.set(id, key);
+      this.onTell(id, { t: 'standing', points, place });
+    }
   },
 
   slicePoints() {
@@ -90,7 +112,9 @@ export const slice = {
     const s = this.scene;
     if (s.phase === 'results') return { ...base, ranking: s.ranking };
     const mine = s.runs.get(viewer);
-    const view = { ...base, playing: !!mine, scores: this.slicePoints() };
+    const scores = this.slicePoints();
+    const personal = viewer !== 'host' && s.runs.size > 24;
+    const view = { ...base, playing: !!mine, scores: personal ? { [viewer]: mine?.points ?? 0 } : scores, ...(personal ? { place: this.swipePlace(scores, viewer) } : {}) };
     if (s.phase === 'play') Object.assign(view, { items: s.items, startAt: s.startAt, cut: mine ? [...mine.cut] : [] });
     return view;
   },

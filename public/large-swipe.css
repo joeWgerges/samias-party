@@ -1,0 +1,39 @@
+/* Large swipe rooms keep readable score pages and visible shooting origins. */
+.swipe-page { font: 600 .85em Body, sans-serif; color: var(--gold); }
+.host .slice.large { grid-template-columns: minmax(0, .7fr) minmax(0, 1.7fr); gap: 1.5em; padding-inline: 1.7em; }
+.slice.large .flight { width: 100%; height: auto; aspect-ratio: auto; }
+.host .slice.large h1 { font-size: 2em; padding-right: 1.3em; }
+.slice.large section { gap: .7em; }
+.slice.large .swipe-page { margin-top: .5em; }
+.slice.large .blades.two li { font-size: 1em; grid-template-columns: minmax(0, 1.5fr) minmax(1em, .7fr) 2em; gap: .45em; padding-right: .9em; }
+.slice.large .blades .person { font-size: 1em; }
+.slice.large .bar { height: 1em; }
+.swipe-results.large { grid-template-columns: minmax(0, .8fr) minmax(0, 1.5fr); gap: 1.5em; padding: 1.3em 2em; }
+.host .swipe-results.large h1 { font-size: 2.4em; }
+.swipe-results.large .hero { height: 6em; }
+.swipe-results.large .patch { display: flex; flex-direction: column; justify-content: center; gap: .65em; min-width: 0; }
+.swipe-results.large .swipe-page { color: var(--wool); }
+.swipe-result-key { text-align: right; color: var(--ink-soft); font-size: .75em; }
+.swipe-results.large .ranking.many { font-size: 1em; gap: .7em 1em; }
+.swipe-results.large .ranking li { min-width: 0; }
+.swipe-results.large .ranking .person { flex: 1; }
+.swipe-result-score { margin-left: auto; font-variant-numeric: tabular-nums; }
+.swipe-results.large .ranking b { color: var(--wool); }
+.swipe-results.large .ranking b::before { content: '/ '; color: var(--ink-soft); }
+.swipe-gallery-scores { flex: none; }
+.swipe-gallery-scores .swipe-page { font-size: .7em; margin-bottom: .35em; }
+.swipe-gallery-scores ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .3em 1em; }
+.swipe-gallery-scores li { display: flex; align-items: center; gap: .35em; min-width: 0; font-size: .9em; }
+.swipe-gallery-scores .person { flex: 1; }
+.swipe-gallery-scores b { color: var(--gold); }
+.swipe-lane { display: grid; justify-items: center; gap: .7em; width: min(15em, 100%); }
+.swipe-lane > .knit { width: 5em; height: 5em; object-fit: contain; background: var(--cream); border-radius: 50%; padding: .8em; }
+.lane-map { position: relative; width: 100%; height: .7em; border-radius: 1em; background: #ffffff55; }
+.lane-map i { position: absolute; top: -.35em; width: 1.4em; height: 1.4em; border-radius: 50%; background: var(--gold); translate: -50% 0; border: 2px solid var(--cream); }
+.swipe-lane.small { position: absolute; left: 1em; top: 17%; width: 4.5em; gap: .5em; }
+.swipe-lane.small > .knit { width: 3em; height: 3em; padding: .4em; }
+@media (max-width: 350px) { .flickpad:has(.swipe-lane) .landed { inset: 30% 3.2em auto; font-size: .9em; } }
+@media (max-height: 650px) { .swipe-results.large .ranking.many { font-size: .9em; gap: .5em .8em; } .host .swipe-results.large h1 { font-size: 2em; } .swipe-results.large .hero { height: 4em; } }
+/* Winner names must also wrap on the smallest supported TV. */
+.flick .banner { padding: 1em; }
+.flick .banner h1 { max-width: 90vw; overflow-wrap: anywhere; font-size: clamp(2em, 4vw, 3.6em); }

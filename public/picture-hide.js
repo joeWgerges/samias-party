@@ -1,5 +1,5 @@
-import { html } from '/vendor/preact.js';
-import { Person, byId } from '/shared.js';
+import { html, useEffect, useState } from '/vendor/preact.js';
+import { Person, byId, serverNow } from '/shared.js';
 import { HIDE_SPOTS } from '/picture-hide-data.js';
 
 function Elf({ className = '' }) {
@@ -51,15 +51,31 @@ export function HideTV({ view }) {
   const s = view.scene;
   const seeker = byId(view)(s.seekerId);
   const result = s.phase === 'roundEnd';
+  const pages = result && s.hidden.length > 23 ? Math.ceil(s.hidden.length / 12) : 1;
+  const [offset, setOffset] = useState(0);
+  useEffect(() => {
+    const sync = () => {
+      const remaining = s.paused ? s.remainingMs : Math.max(0, (s.endsAt ?? serverNow()) - serverNow());
+      const elapsed = Math.max(0, (s.durationMs ?? 6_000) - (remaining ?? 0));
+      setOffset(pages > 1 ? Math.min(pages - 1, Math.floor(elapsed / ((s.durationMs ?? 6_000) / pages))) : 0);
+    };
+    sync();
+    if (pages <= 1 || s.paused) return;
+    const timer = setInterval(sync, 200);
+    return () => clearInterval(timer);
+  }, [view.sceneId, pages, s.paused, s.endsAt, s.remainingMs, s.durationMs]);
+  const page = Math.min(pages - 1, offset);
+  const hidden = result && pages > 1 ? s.hidden.slice(page * 12, page * 12 + 12) : s.hidden;
   return html`<div class="pg-hide-tv" data-hide-phase=${s.phase}>
     <div class="pg-hide-turn"><span class="pg-hide-role-icon" aria-hidden="true">${result ? s.skipped ? '⏭️' : '🐾' : s.phase === 'hide' ? '🙈' : '🐾'}</span>${seeker ? html`<${Person} p=${seeker}/>` : ''}<span class="pg-hide-turn-cue" aria-hidden="true">${result ? s.skipped ? '➜ 🧝' : `🐾 ${s.hidden.filter((entry) => entry.caught).length}` : s.phase === 'hide' ? '🧝 → ❔' : '🐶 → ❔'}</span>
       ${!result ? html`<span class="pg-hide-ready" aria-label=${`${s.hiddenCount} elves hidden`}>🧝 ${s.hiddenCount} / ${s.hiderCount}</span>` : ''}
     </div>
     <${Room} s=${s}>${!result ? html`<div class="pg-hide-center"><${Kimo} sleeping=${s.phase === 'hide'}/><span class="pg-hide-thought" aria-hidden="true">${s.phase === 'hide' ? '🙈' : '❔'}</span></div>` : ''}<//>
-    ${result ? html`<div class="pg-hide-results" data-hide-results>${s.skipped ? html`<span>⏭️ 🧝 🐶</span>` : s.hidden.map(({ id, caught }) => {
+    ${result ? html`<div class="pg-hide-results" data-hide-results>${s.skipped ? html`<span>⏭️ 🧝 🐶</span>` : hidden.map(({ id, caught }) => {
       const player = byId(view)(id);
       return player ? html`<div class=${caught ? 'pg-hide-result-caught' : 'pg-hide-result-safe'}><${Person} p=${player}/><b>${caught ? '🐾' : '+100 ⭐'}</b></div>` : '';
     })}${!s.skipped && seeker ? html`<div class="pg-hide-result-seeker"><${Person} p=${seeker}/><b aria-label=${`${s.hidden.filter((entry) => entry.caught).length} elves found, 50 points per elf, 150 maximum`}>+${s.gains?.[s.seekerId] ?? 0}</b></div>` : ''}</div>` : ''}
+    ${result && !s.skipped && pages > 1 ? html`<div class="pg-hide-pages" aria-label=${`Page ${page + 1} of ${pages}`} data-hide-page=${page + 1}>${Array.from({ length: pages }, (_, i) => html`<i key=${i} class=${page === i ? 'pg-hide-page-current' : ''}/>` )}</div>` : ''}
   </div>`;
 }
 

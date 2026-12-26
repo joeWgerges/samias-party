@@ -34,7 +34,8 @@ function reveal(p, skipped = false) {
     for (const [id, choice] of hides) if (choice !== s.sniff) gains[id] = 100;
     for (const [id, points] of Object.entries(gains)) if (points > 0) p.picturePoints(id, points);
   }
-  p.pictureGo({ ...s, phase: 'roundEnd', gains, skipped: !sniffed }, 6_000, s.round === s.rounds ? 'See scores' : 'Next hiding game');
+  const resultMs = s.roster.length > 24 && sniffed ? Math.max(6_000, Math.ceil(hides.length / 12) * 3_000) : 6_000;
+  p.pictureGo({ ...s, phase: 'roundEnd', gains, skipped: !sniffed }, resultMs, s.round === s.rounds ? 'See scores' : 'Next hiding game');
 }
 
 function seek(p) {

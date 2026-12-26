@@ -37,7 +37,7 @@
 }
 .pg-hunt-home-art { display: block; width: 100%; max-height: 20cqh; min-height: 0; flex: none; }
 .pg-hunt-small-art { width: 5.5em; height: 3.6em; max-height: none; }
-.pg-hunt-team-state { height: 2.2em; display: flex; justify-content: center; align-items: center; font-size: 1.35em; font-weight: 700; }
+.pg-hunt-team-state { height: 2.2em; display: flex; justify-content: center; align-items: center; gap: 0.4em; font-size: 1.35em; font-weight: 700; flex: none; }
 .pg-hunt-check-art { height: 100%; aspect-ratio: 1; display: block; flex: none; }
 .pg-hunt-players { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25em 0.6em; font-size: 0.73em; max-height: 10em; overflow: auto; align-content: start; width: 100%; padding: 0.2em; }
 .pg-hunt-players .person { max-width: 100%; font-size: 1em; }
@@ -100,8 +100,9 @@
 .pg-hunt-no-home { color: var(--cream); display: flex; flex-direction: column; align-items: center; gap: 1em; }
 .pg-hunt-no-home > span { font-size: 2em; }
 .pg-hunt-phone-result { display: flex; align-items: center; gap: 0.5em; color: var(--cream); font-size: 2em; }
-.pg-hunt-phone-team-results { display: flex; justify-content: center; gap: 1em; width: 100%; }
-.pg-hunt-phone-team-results > div { display: flex; flex-direction: column; align-items: center; background: #f8ecd0; padding: 0.6em; border-radius: 0.8em; gap: 0.5em; }
+.pg-hunt-phone-team-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); justify-content: center; gap: 0.5em; width: 100%; }
+.pg-hunt-phone-team-results > div { display: flex; flex-direction: column; align-items: center; background: #f8ecd0; padding: 0.4em; border-radius: 0.8em; gap: 0.5em; min-width: 0; }
+.pg-hunt-phone-team-results .pg-hunt-small-art { width: 100%; max-width: 5.5em; height: auto; }
 .pg-hunt-phone-team-results .pg-hunt-check-art { height: 2em; }
 .pg-hunt-demo {
   width: 100%;
@@ -151,3 +152,23 @@
 .pg-hunt-home-card:has(.person:nth-child(17)) .pg-hunt-home-art { max-height: 16cqh; }
 .pg-hunt-home-card:has(.person:nth-child(17)) .pg-hunt-team-state { height: 1.6em; font-size: 1.1em; }
 .pg-hunt-players:has(.person:nth-child(17)) { font-size: 0.55em; line-height: 1.2; gap: 0.08em 0.5em; }
+
+/* More homes use two rows of picture cards, with synchronized member pages.
+   Keep the familiar two-home arrangement for the original room sizes. */
+.pg-hunt-member-page { font-size: 0.65em; color: #68523c; line-height: 1; }
+.pg-hunt-many-homes { grid-template-columns: minmax(0, 0.6fr) minmax(0, 2fr); gap: 0.5em 1em; }
+.pg-hunt-many-homes .pg-hunt-households { grid-template-columns: repeat(5, minmax(0, 1fr)); align-self: stretch; align-content: center; align-items: stretch; gap: 0.5em; }
+.pg-hunt-many-homes .pg-hunt-home-card { padding: 0.25em; gap: 0.15em; border-width: 2px; border-radius: 0.65em; }
+.pg-hunt-many-homes .pg-hunt-home-art { max-height: 12cqh; }
+.pg-hunt-many-homes .pg-hunt-team-state { height: 1.5em; font-size: 1.05em; }
+.pg-hunt-many-homes .pg-hunt-players { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: center; font-size: max(12px, 0.7em); line-height: 1.2; gap: 0.15em; max-height: none; overflow: hidden; }
+.pg-hunt-many-homes .pg-hunt-players .person { width: 100%; justify-content: center; }
+.pg-hunt-many-homes .pg-hunt-link { display: none; }
+.pg-hunt-many-homes .pg-hunt-member-page { font-size: 0.55em; }
+.pg-hunt-many-homes .pg-hunt-scene-heading p { font-size: 1.1em; }
+.pg-hunt-many-homes .pg-hunt-find-medallion { height: clamp(100px, 26cqh, 250px); }
+.pg-hunt-many-homes .pg-hunt-shared-note { font-size: 0.75em; }
+.pg-hunt-home-select:has(button:nth-child(3)) { gap: 0.5em; }
+.pg-hunt-home-select:has(button:nth-child(3)) > button { min-height: 95px; }
+.pg-hunt-home-select:has(button:nth-child(3)) .pg-hunt-home-art { max-height: 85px; }
+.pg-hunt-home-select:has(button:nth-child(3)) .pg-hunt-choice-indicator { font-size: 1.3em; }

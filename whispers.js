@@ -5,6 +5,7 @@ import { addInk, INKS, PAPER } from './public/ink.js';
 import { WHISPERS_MODES, WHISPER_POINTS, WHISPERS_REACTIONS } from './public/whispers-rules.js';
 
 const PLAY = ['author', 'draw', 'guess'];
+const largePhone = (scene, viewer) => scene.roster.length > 24 && viewer !== 'host';
 const cleanText = (text) => typeof text === 'string' ? text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '';
 const entryView = ({ id, player, type, text, art, automatic, blank }) => ({ id, player, type, text, art, automatic, blank });
 const storyView = (story, count = story.steps.length) => ({ id: story.id, owner: story.owner, steps: story.steps.slice(0, count).map(entryView) });
@@ -35,7 +36,7 @@ export const whispers = {
         art: phase === 'guess' ? prev?.art ?? null : undefined, noDrawing: phase === 'guess' && prev?.blank };
       assignments.set(id, draft);
     });
-    this.go({ ...game, type: 'whispers', phase, step, assignments, paused: false, remainingMs: undefined }, WHISPERS_MODES[game.mode][`${phase}Ms`], () => this.whisperStageEnd());
+    this.go({ ...game, type: 'whispers', phase, step, assignments, pageStartedAt: Date.now(), paused: false, remainingMs: undefined }, WHISPERS_MODES[game.mode][`${phase}Ms`], () => this.whisperStageEnd());
     this.whispersWaiting();
   },
 
@@ -88,7 +89,14 @@ export const whispers = {
 
   whispersAct(id, msg) {
     const s = this.scene;
-    if (s.type !== 'whispers' || msg.sceneId !== this.sceneId || !this.players.get(id)?.connected || !s.roster.includes(id)) return;
+    if (s.type !== 'whispers' || msg.sceneId !== this.sceneId || !this.players.get(id)?.connected) return;
+    if (s.phase === 'results' && msg.t === 'whisperMemory') {
+      if (typeof msg.storyId !== 'string' || !s.chains.some(story => story.id === msg.storyId)) return;
+      if (s.memorySelections.get(id) === msg.storyId) return;
+      s.memorySelections.set(id, msg.storyId);
+      return this.changed();
+    }
+    if (!s.roster.includes(id)) return;
     if (s.phase === 'reveal' && msg.t === 'whisperReact') {
       if (!Object.hasOwn(WHISPERS_REACTIONS, msg.kind)) return;
       const at = Date.now(), last = s.reactionAt.get(id);
@@ -123,7 +131,7 @@ export const whispers = {
 
   whisperRevealStart(game = this.scene) {
     this.go({ ...game, phase: 'reveal', paused: false, remainingMs: undefined, assignments: undefined,
-      storyIndex: 0, revealIndex: 0, reactions: [], reactionAt: new Map() });
+      storyIndex: 0, revealIndex: game.roster.length > 24 ? game.steps - 1 : 0, reactions: [], reactionAt: new Map() });
   },
 
   whispersControls() {
@@ -133,12 +141,13 @@ export const whispers = {
       ...(s.phase === 'vote' ? [{ do: 'finishVote', label: 'Show scores', quiet: true }] : []), end];
     if (s.phase === 'reveal') {
       const complete = s.revealIndex === s.steps - 1, last = s.storyIndex === s.chains.length - 1;
+      const replay = complete && s.roster.length > 24 ? [{ do: 'replay', label: 'Reveal step by step', quiet: true }] : [];
       if (complete && last) {
-        if (this.whisperEntries().length < 2) return [{ do: 'vote', label: 'Show scores' }, end];
-        return [{ do: 'vote', label: 'Vote for funniest story' }, { do: 'skipVote', label: 'Skip voting', quiet: true }, end];
+        if (this.whisperEntries().length < 2) return [{ do: 'vote', label: 'Show scores' }, ...replay, end];
+        return [{ do: 'vote', label: 'Vote for funniest story' }, { do: 'skipVote', label: 'Skip voting', quiet: true }, ...replay, end];
       }
       return [{ do: 'next', label: complete ? 'Next story' : 'Next reveal' },
-        ...(!complete ? [{ do: 'fast', label: 'Show whole story', quiet: true }] : []), end];
+        ...(!complete ? [{ do: 'fast', label: 'Show whole story', quiet: true }] : replay), end];
     }
     return [{ do: 'again', label: 'Play again' }, { do: 'end', label: 'Pick another game', quiet: true }];
   },
@@ -152,9 +161,10 @@ export const whispers = {
       this.go({ ...s, paused: false, remainingMs: undefined }, Math.max(1, s.remainingMs), () => s.phase === 'vote' ? this.whisperVoteResults() : this.whisperStageEnd());
       this.whispersWaiting();
     } else if (msg.do === 'fast') this.go({ ...s, revealIndex: s.steps - 1 });
+    else if (msg.do === 'replay') this.go({ ...s, revealIndex: 0 });
     else if (msg.do === 'next') {
       this.go(s.revealIndex < s.steps - 1 ? { ...s, revealIndex: s.revealIndex + 1 }
-        : { ...s, storyIndex: s.storyIndex + 1, revealIndex: 0 });
+        : { ...s, storyIndex: s.storyIndex + 1, revealIndex: s.roster.length > 24 ? s.steps - 1 : 0 });
     } else if (msg.do === 'vote') this.whisperVoteStart();
     else if (msg.do === 'skipVote' || msg.do === 'finishVote') this.whisperVoteResults();
   },
@@ -172,8 +182,8 @@ export const whispers = {
   whisperVoteStart() {
     const s = this.scene;
     if (this.whisperEntries().length < 2) return this.whisperVoteResults();
-    const votingMs = Math.min(60_000, 30_000 + Math.max(0, s.roster.length - 6) * 2_000);
-    this.go({ ...s, phase: 'vote', ballots: new Map(), paused: false }, votingMs, () => this.whisperVoteResults());
+    const votingMs = Math.min(s.roster.length > 24 ? 120_000 : 60_000, 30_000 + Math.max(0, s.roster.length - 6) * 2_000);
+    this.go({ ...s, phase: 'vote', ballots: new Map(), pageStartedAt: Date.now(), paused: false }, votingMs, () => this.whisperVoteResults());
     this.whispersWaiting();
   },
 
@@ -214,16 +224,18 @@ export const whispers = {
     ranking.forEach((row, i) => {
       row.rank = i && row.points === ranking[i - 1].points ? ranking[i - 1].rank : i + 1;
     });
-    this.go({ ...s, phase: 'results', paused: false, ballots: undefined, ranking, topStories, voteCount });
+    this.go({ ...s, phase: 'results', pageStartedAt: Date.now(), paused: false, ballots: undefined, memorySelections: new Map(), ranking, topStories, voteCount });
   },
 
   whispersView(viewer, base) {
     const s = this.scene;
     const out = { ...base, mode: s.mode, date: s.date, step: s.step, steps: s.steps, paused: s.paused,
-      remainingMs: s.remainingMs, players: s.roster.filter((id) => this.players.has(id)), playing: s.roster.includes(viewer) && this.players.has(viewer) };
+      remainingMs: s.remainingMs, pageStartedAt: s.pageStartedAt, players: s.roster.filter((id) => this.players.has(id)), playing: s.roster.includes(viewer) && this.players.has(viewer) };
+    if (largePhone(s, viewer)) delete out.players;
     if (PLAY.includes(s.phase)) {
       out.progress = s.roster.filter((id) => this.players.has(id)).map((id) => ({ id, done: !!s.assignments.get(id)?.done, connected: !!this.players.get(id)?.connected }));
       out.completed = out.progress.filter((p) => p.done).length; out.count = out.progress.length;
+      if (largePhone(s, viewer)) { delete out.progress; delete out.players; }
       const draft = s.assignments.get(viewer);
       if (draft && this.players.has(viewer)) {
         const { chainId, ...mine } = draft;
@@ -235,12 +247,16 @@ export const whispers = {
       out.storyIndex = s.storyIndex; out.storyCount = s.chains.length; out.revealIndex = s.revealIndex;
       out.storyComplete = s.revealIndex === s.steps - 1;
       out.story = storyView(s.chains[s.storyIndex], s.revealIndex + 1);
-      out.memories = s.chains.slice(0, s.storyIndex + (out.storyComplete ? 1 : 0)).map((c) => storyView(c));
+      if (!largePhone(s, viewer)) out.memories = s.chains.slice(0, s.storyIndex + (out.storyComplete ? 1 : 0)).map((c) => storyView(c));
       out.reactions = s.reactions.filter((r) => this.players.has(r.id) && Date.now() - r.at < 4500);
     } else {
       out.votePoints = WHISPER_POINTS;
       if (s.phase === 'vote') {
         out.entries = this.whisperEntries().filter(e => e.owner !== viewer).map(({ owner, ...entry }) => entry);
+        if (largePhone(s, viewer)) {
+          out.entries = out.entries.map(({ id, number }) => ({ id, number }));
+          out.numberedVote = true;
+        }
         if (out.playing) {
           out.ballotDone = s.ballots.has(viewer);
           if (out.ballotDone) out.myVote = s.ballots.get(viewer);
@@ -249,8 +265,17 @@ export const whispers = {
         out.voted = here.filter(id => s.ballots.has(id)).length;
         out.voters = here.length;
       } else {
-        out.memories = s.chains.map(c => storyView(c));
+        if (!largePhone(s, viewer)) out.memories = s.chains.map(c => storyView(c));
         out.ranking = s.ranking;
+        if (largePhone(s, viewer)) {
+          out.memoryIndex = s.chains.map(({ id, owner }, index) => ({ id, owner, number: index + 1 }));
+          const selected = s.chains.find(story => story.id === s.memorySelections.get(viewer))
+            ?? s.chains.find(story => story.owner === viewer) ?? s.chains[0];
+          out.memories = selected ? [storyView(selected)] : [];
+          const mine = s.ranking.find(row => row.id === viewer);
+          out.ranking = mine ? [mine] : [];
+          out.sharedRank = !!mine && s.ranking.some(row => row.id !== viewer && row.rank === mine.rank);
+        }
         out.topStories = s.topStories;
         out.voteCount = s.voteCount;
       }

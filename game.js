@@ -17,7 +17,8 @@ import { pictureGames } from './picture-games.js';
 import { PICTURE_GAMES, isPictureGame } from './public/picture-catalog.js';
 import { MODES, findMode } from './public/modes.js';
 
-export const MAX_PLAYERS = 24;
+import { MAX_PLAYERS } from './public/room-limits.js';
+export { MAX_PLAYERS };
 export const RACE_GOAL = 160;
 const FLINCH_COST = 8;
 const MAX_STEPS_PER_SECOND = 25;
@@ -100,11 +101,13 @@ export class Party {
     this.captainId = null; // who has the admin buttons on their phone
     this.admin = undefined; // a name picked on the big screen, null for nobody, undefined for whoever joins first
     this.sceneId = 0;
+    this.displayFrom = Date.now();
     this.scene = { type: 'lobby' };
     this.usedWords = new Set();
     this.pastImpostors = new Set();
     this.usedAnswers = new Set();
     this.charadeDeck = [];
+    this.charadeTurns = new Map();
     this.sketchDeck = [];
     this.sketchFirstDone = false;
     this.bibleDecks = new Map();
@@ -205,6 +208,19 @@ export class Party {
 
   kick(id) {
     if (!this.players.delete(id)) return;
+    this.charadeTurns.delete(id);
+    const s = this.scene;
+    if (s.type === 'sketch' && s.phase !== 'result') {
+      const art = s.drawings.get(id)?.art;
+      s.drawings.delete(id);
+      s.votes.delete(id);
+      if (s.phase === 'vote' && art) {
+        this.gallery.delete(art);
+        s.show = s.show.filter(d => d.artist !== id);
+        for (const [voter, pick] of s.votes) if (pick === art) s.votes.delete(voter);
+        if (s.show.length < 2) this.sketchResult();
+      }
+    }
     if (this.captainId === id) this.captainId = this.admin === undefined ? this.online()[0]?.id ?? null : null;
     this.checkWaiting();
     this.changed();
@@ -229,8 +245,14 @@ export class Party {
   go(scene, ms = 0, next = null) {
     clearTimeout(this.timer);
     clearInterval(this.ticker);
+    // A round owns its artwork through the reveal. Release it before a new
+    // drawing round or another game. Whispers has its own memory gallery.
+    if (this.scene?.type === 'sketch' && this.scene.drawings !== scene.drawings) {
+      for (const { art } of this.scene.drawings.values()) this.gallery.delete(art);
+    }
     this.scene = scene;
     this.sceneId++;
+    this.displayFrom = Date.now();
     delete scene.endsAt;
     if (ms) {
       scene.endsAt = Date.now() + ms;
@@ -368,6 +390,7 @@ export class Party {
   }
 
   reset() {
+    this.charadeTurns.clear();
     for (const p of this.players.values()) {
       p.score = 0;
       p.stats = freshStats();
@@ -738,11 +761,11 @@ export class Party {
   /** Hang the drawings in a random order, with ids that say nothing about who made them. */
   sketchVote() {
     const s = this.scene;
-    const show = shuffle([...s.drawings].filter(([, d]) => d.strokes.length).map(([artist, d]) => ({ art: d.art, artist })));
+    const show = shuffle([...s.drawings].filter(([id, d]) => this.players.has(id) && d.strokes.length).map(([artist, d]) => ({ art: d.art, artist })));
     for (const { artist, art } of show) this.gallery.set(art, s.drawings.get(artist).strokes);
     this.scene = { ...s, show };
     if (show.length < 2) return this.sketchResult();
-    this.go({ ...s, phase: 'vote', show }, 60_000, () => this.sketchResult());
+    this.go({ ...s, phase: 'vote', show }, show.length > 24 ? 90_000 : 60_000, () => this.sketchResult());
   }
 
   /** Everyone here can vote, even if they arrived too late to draw. */
@@ -783,6 +806,9 @@ export class Party {
 
   startCharades() {
     const ids = shuffle(this.online().map((p) => p.id));
+    // Keep team games short. In a crowd rotate the six guessing turns
+    // across games before repeating, breaking ties in shuffled order.
+    if (ids.length > 24) ids.sort((a, b) => (this.charadeTurns.get(a) || 0) - (this.charadeTurns.get(b) || 0));
     const teams = ids.length >= TEAM_SIZE_NEEDED
       ? [{ name: 'Team Naughty', ids: ids.filter((_, i) => i % 2 === 0), total: 0 }, { name: 'Team Nice', ids: ids.filter((_, i) => i % 2), total: 0 }]
       : [{ name: null, ids, total: 0 }];
@@ -812,6 +838,8 @@ export class Party {
   }
 
   charadesAct() {
+    const id = this.scene.guesserId;
+    if (this.players.has(id)) this.charadeTurns.set(id, (this.charadeTurns.get(id) || 0) + 1);
     this.go({ ...this.scene, phase: 'act', word: this.dealCharade(), dealtAt: Date.now(), calls: [] }, CHARADES_MS, () => this.charadesTally());
   }
 
@@ -846,10 +874,13 @@ export class Party {
 
   // ---- what each screen is allowed to see ----
 
-  view(viewer) {
+  view(viewer, shared = {}) {
     const me = this.players.get(viewer);
     const lead = viewer === 'host' || viewer === this.captainId;
     const pub = ({ id, name, color, motif, connected, score }) => ({ id, name, color, motif, connected, score });
+    const online = shared.online ??= this.online().length;
+    const players = shared.players ??= [...this.players.values()].map(pub);
+    const games = shared.games ??= Object.entries(GAMES).map(([id, g]) => ({ id, title: g.title, min: g.min, ready: online >= g.min }));
     return {
       version: VERSION,
       now: Date.now(),
@@ -857,8 +888,7 @@ export class Party {
       me: me ? { ...pub(me), captain: viewer === this.captainId } : null,
       captainId: this.captainId,
       ...(viewer === 'host' && { admin: this.admin }),
-      players: [...this.players.values()].map(pub),
-      games: Object.entries(GAMES).map(([id, g]) => ({ id, title: g.title, min: g.min, ready: this.online().length >= g.min })),
+      players, games,
       controls: lead ? this.controls() : [],
       scene: this.sceneView(viewer),
     };
@@ -867,6 +897,7 @@ export class Party {
   sceneView(viewer) {
     const s = this.scene;
     const base = { type: s.type, phase: s.phase, endsAt: s.endsAt, round: s.round, rounds: s.rounds };
+    if (this.players.size > 24) base.displayFrom = this.displayFrom;
     if (s.type === 'intro') return { ...base, game: s.game, mode: s.mode };
     if (isPictureGame(s.type)) return this.pictureView(viewer, base);
     if (s.type === 'whispers') return this.whispersView(viewer, base);

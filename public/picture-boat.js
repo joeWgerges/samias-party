@@ -15,20 +15,36 @@ function BoatArt({ rows = [], pending = false, balanced = false, id = 'scene' })
   const right = rows.filter(row => row.side === 'right');
   const delta = right.reduce((sum, row) => sum + row.weight, 0) - left.reduce((sum, row) => sum + row.weight, 0);
   const angle = pending ? 0 : Math.max(-13, Math.min(13, delta * 2.8));
-  const passengers = (side, list) => list.map((row, i) => {
-    const columns = Math.min(4, list.length);
-    const size = list.length <= 4 ? 54 : list.length <= 12 ? 42 : 34;
+  // Large crowds travel as counted animal groups. Keep the real weights above:
+  // a group represents every passenger, without stacking them out of the SVG.
+  const grouped = rows.length > 24;
+  const passengers = (side, list) => (grouped ? Object.keys(BOAT_ANIMALS).map(animal => ({
+    animal, weight: BOAT_ANIMALS[animal].weight, count: list.filter(row => row.animal === animal).length,
+  })).filter(row => row.count) : list).map((row, i, visible) => {
+    const columns = Math.min(4, visible.length);
+    const size = visible.length <= 4 ? 54 : visible.length <= 12 ? 42 : 34;
     const col = i % columns, tier = Math.floor(i / columns);
     const x = (side === 'left' ? 278 : 482) - (columns - 1) * size * .44 + col * size * .88;
     const y = 235 - tier * size * 1.05;
     const info = BOAT_ANIMALS[row.animal];
     const circles = Array.from({ length: row.weight }, (_, n) => `<circle cx="${x - ((row.weight - 1) * 3) + n * 6}" cy="${y + 3}" r="2" fill="#183f3c"/>`).join('');
-    return `<g class="pg-boat-passenger"><text x="${x}" y="${y}" font-size="${size + (row.weight - 1) * 4}" fill="#183f3c" text-anchor="middle" style="font-family:Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${info.icon}</text>${circles}</g>`;
+    const count = grouped ? `<rect x="${x - 23}" y="${y - 88}" width="46" height="25" rx="12" fill="#fff5d6"/><text x="${x}" y="${y - 69}" fill="#183f3c" text-anchor="middle" font-size="19" font-weight="700">×${row.count}</text>` : '';
+    return `<g class="pg-boat-passenger" data-passenger-count="${row.count ?? 1}"><text x="${x}" y="${y}" font-size="${size + (row.weight - 1) * 4}" fill="#183f3c" text-anchor="middle" style="font-family:Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${info.icon}</text>${circles}${count}</g>`;
   }).join('');
   const art = BOAT_ART.replaceAll('nile-sky', `pg-boat-sky-${id}`).replaceAll('nile-water', `pg-boat-water-${id}`).replaceAll('nile-hull', `pg-boat-hull-${id}`)
     .replace('class="pg-boat-craft"', `class="pg-boat-craft" style="transform:rotate(${angle}deg);transform-origin:380px 252px"`)
     .replace('<!-- animal-passengers -->', passengers('left', left) + passengers('right', right));
   return html`<div class=${`pg-boat-river ${balanced ? 'pg-boat-river-balanced' : ''}`} data-boat-angle=${angle} dangerouslySetInnerHTML=${{ __html: art }}></div>`;
+}
+
+function AnimalGroups({ rows, side }) {
+  const passengers = side ? rows.filter(row => row.side === side) : rows;
+  return html`<div class="pg-boat-groups" data-boat-side=${side} aria-label=${side ? `${passengers.length} animals on the ${side}` : `${passengers.length} animals waiting`}>
+    ${Object.keys(BOAT_ANIMALS).map(animal => {
+      const count = passengers.filter(row => row.animal === animal).length;
+      return count ? html`<span class="pg-boat-seat" key=${animal}><${Animal} animal=${animal}/><b>×${count}</b><${Dots} weight=${BOAT_ANIMALS[animal].weight}/></span>` : null;
+    })}
+  </div>`;
 }
 
 function Scale({ left, right, balanced, pending }) {
@@ -49,6 +65,7 @@ export function BoatTV({ view }) {
   const s = view.scene;
   const pending = s.phase === 'choose';
   const ended = s.phase === 'roundEnd';
+  const large = s.animals.length > 24;
   const leftSeats = Math.max(1, s.rows.filter(row => row.side === 'left').length);
   const rightSeats = Math.max(1, s.rows.filter(row => row.side === 'right').length);
   return html`<section class=${`pg-boat-board pg-boat-phase-${s.phase} ${s.animals.length > 12 ? 'pg-boat-crowded' : ''}`} data-boat-phase=${s.phase}>
@@ -58,7 +75,7 @@ export function BoatTV({ view }) {
       <span class="pg-boat-status-count" aria-label=${`${s.decided} of ${s.expected} choices ready`}>${['choose', 'rescue'].includes(s.phase) ? `${s.decided} / ${s.expected}` : ended && s.balanced ? '+100' : '↔'}</span>
     </div>
     <${BoatArt} rows=${s.rows} pending=${pending} balanced=${s.balanced} id="tv"/>
-    ${pending ? html`<div class="pg-boat-queue" aria-label="Animals waiting to board">${s.animals.map(animal => html`<span class="pg-boat-seat" key=${animal.id}><${Animal} animal=${animal.animal}/><span class="pg-boat-seat-name">${view.players.find(player => player.id === animal.id)?.name || '★'}</span><${Dots} weight=${animal.weight}/></span>`)}</div>` : html`<div class="pg-boat-shores" style=${`--pg-boat-left:${leftSeats}fr;--pg-boat-right:${rightSeats}fr`}><${SideList} side="left" rows=${s.rows} players=${view.players} earned=${s.earned}/><span class="pg-boat-shore-middle" aria-hidden="true">${ended ? s.balanced ? '★' : '🛟' : '⛵'}</span><${SideList} side="right" rows=${s.rows} players=${view.players} earned=${s.earned}/></div>`}
+    ${large ? pending ? html`<${AnimalGroups} rows=${s.animals}/>` : html`<div class="pg-boat-shores pg-boat-group-shores"><${AnimalGroups} side="left" rows=${s.rows}/><span class="pg-boat-shore-middle" aria-hidden="true">${ended ? s.balanced ? '★' : '🛟' : '⛵'}</span><${AnimalGroups} side="right" rows=${s.rows}/></div>` : pending ? html`<div class="pg-boat-queue" aria-label="Animals waiting to board">${s.animals.map(animal => html`<span class="pg-boat-seat" key=${animal.id}><${Animal} animal=${animal.animal}/><span class="pg-boat-seat-name">${view.players.find(player => player.id === animal.id)?.name || '★'}</span><${Dots} weight=${animal.weight}/></span>`)}</div>` : html`<div class="pg-boat-shores" style=${`--pg-boat-left:${leftSeats}fr;--pg-boat-right:${rightSeats}fr`}><${SideList} side="left" rows=${s.rows} players=${view.players} earned=${s.earned}/><span class="pg-boat-shore-middle" aria-hidden="true">${ended ? s.balanced ? '★' : '🛟' : '⛵'}</span><${SideList} side="right" rows=${s.rows} players=${view.players} earned=${s.earned}/></div>`}
     <p class="pg-boat-caption">${pending ? 'Pick a side in secret' : s.phase === 'rescue' ? 'One rescue move each. Keep your side or switch!' : ended ? s.balanced ? 'Everyone aboard earns a star!' : 'A splash! A fresh boat is coming.' : s.balanced ? 'Perfect balance!' : 'Work together to save the boat'}</p>
   </section>`;
 }

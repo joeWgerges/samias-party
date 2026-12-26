@@ -38,7 +38,7 @@ function GiftResults({ view }) {
     ${me && html`<p>Best round · ${me.best} points</p>`}
     <ul class="patch">${awards.map(({ title, ids }, i) => html`
       <li key=${title}><span aria-hidden="true">${['👑','🦁','🧠','🪨','🍀'][i]}</span>
-        <div><strong>${title}</strong><p>${ids.length ? list(ids.map((id) => id === view.me.id ? 'You' : who(id).name)) : 'Nobody this time'}</p></div>
+        <div><strong>${title}</strong><p>${ranking.length > 24 && ids.length > 6 ? `${ids.includes(view.me.id) ? 'You and ' + (ids.length - 1) + ' others' : ids.length + ' players'} share this award` : ids.length ? list(ids.map((id) => id === view.me.id ? 'You' : who(id).name)) : 'Nobody this time'}</p></div>
       </li>`)}</ul>
   </main>`;
 }

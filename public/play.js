@@ -81,12 +81,12 @@ function Join({ roomCode, error, onEnterRoom }) {
 }
 
 function Lobby({ view }) {
-  const place = [...view.players].sort((a, b) => b.score - a.score).findIndex((p) => p.id === view.me.id) + 1;
+  const place = 1 + view.players.filter(p => p.score > view.me.score).length;
   const captain = view.players.find((p) => p.id === view.captainId);
   const scored = view.players.some((p) => p.score > 0);
   return html`<main class=${`screen ${view.me.captain ? '' : 'centre'}`}>
     <div class="badge"><${Knit} name=${view.me.motif} color="#F7ECD6" cls="hero" /><h1>${view.me.name}</h1>
-      <p>${scored ? `${view.me.score} points, ${ordinal(place)} of ${view.players.length}` : 'You are in. Find your colour on the big screen.'}</p></div>
+      <p>${scored ? `${view.me.score} points, ${ordinal(place)} of ${view.players.length}` : view.players.length > 24 ? `You’re in! ${view.players.length} players · Watch the TV for your name.` : 'You are in. Find your colour on the big screen.'}</p></div>
     ${view.me.captain
       ? [true, false].map(pictures => {
           const group = view.games.filter(g => isPictureGame(g.id) === pictures);
@@ -376,7 +376,7 @@ function SketchVote({ view }) {
   const s = view.scene;
   return html`<main class="screen"><div class="ask"><${Timer} endsAt=${s.endsAt} /><h1 class="question"><small>Pick the best</small> ${s.prompt}</h1></div>
     <div class="hangings">${s.show.map((art, i) => html`<button key=${art} class=${s.pick === art ? 'picked' : ''} disabled=${art === s.mine} aria-label=${`Drawing ${i + 1}`} aria-pressed=${s.pick === art} onClick=${() => { buzz(10); net.send({ t: 'pick', art }); }}>
-      <${Art} art=${art} room=${view.roomCode} /><span>${art === s.mine ? 'Yours' : s.pick === art ? 'Your pick' : i + 1}</span></button>`)}</div></main>`;
+      <${Art} art=${art} room=${view.roomCode} lazy=${s.show.length > 24} /><span>${art === s.mine ? 'Yours' : s.pick === art ? 'Your pick' : i + 1}</span></button>`)}</div></main>`;
 }
 
 function SketchResult({ view }) {
@@ -386,7 +386,7 @@ function SketchResult({ view }) {
   const top = s.ranking.filter((r) => s.winners.includes(r.art));
   const won = mine && s.winners.includes(mine.art);
   return html`<main class="screen centre"><p class="kicker">${s.prompt}</p>
-    <h1>${won ? 'You win this one' : top.length ? `${list(top.map((r) => who(r.artist).name))} ${top.length > 1 ? 'tie' : 'wins'}` : s.ranking.length ? 'Nobody voted' : 'Nobody drew a thing'}</h1>
+    <h1>${won ? 'You win this one' : top.length > 3 ? `${top.length} artists tied for first` : top.length ? `${list(top.map((r) => who(r.artist).name))} ${top.length > 1 ? 'tie' : 'wins'}` : s.ranking.length ? 'Nobody voted' : 'Nobody drew a thing'}</h1>
     ${top[0] && html`<${Art} art=${won ? mine.art : top[0].art} room=${view.roomCode} cls="big" />`}
     ${mine && html`<p>${mine.votes ? `Yours got ${mine.votes} ${mine.votes === 1 ? 'vote' : 'votes'}.` : 'Yours got no votes. History will be kinder.'}</p>`}<${Gain} points=${s.gains[view.me.id]} /></main>`;
 }
@@ -492,7 +492,7 @@ function App() {
         if (msg.t === 'race') onProgress(msg.progress);
         if (msg.t === 'tick') arena.live.tick(msg);
         if (msg.t === 'beat') arena.live.beat(msg);
-        if (msg.t === 'cut' || msg.t === 'landed') arena.live.tell(msg);
+        if (msg.t === 'cut' || msg.t === 'landed' || msg.t === 'standing') arena.live.tell(msg);
         if (msg.t === 'notice') onNotice(msg.message);
         if (msg.t === 'error') {
           pendingName = null;

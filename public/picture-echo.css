@@ -168,3 +168,13 @@
   .pg-echo *::before,
   .pg-echo *::after { animation: none !important; transition: none !important; }
 }
+/* The short reveal has room for everyone as totals; individual grades stay
+   on their phones and the complete final ranking rotates on the TV. */
+.pg-echo-crowd { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7em 2em; width: min(100%, 38em); text-align: center; font-size: clamp(18px, 3cqh, 32px); }
+.pg-echo-crowd > div { display: flex; gap: 0.55em; align-items: center; justify-content: center; }
+.pg-echo-crowd > div > span { font-size: 1.5em; }
+.pg-echo-crowd strong { font-size: 1.8em; white-space: nowrap; }
+.pg-echo-crowd small { font: 600 0.5em Body, sans-serif; color: var(--ink-soft); }
+.pg-echo-crowd p { grid-column: 1 / -1; font-size: 0.8em; }
+.pg-echo-top .pg-echo-leader { flex: 1; overflow: hidden; }
+.pg-echo-leader > .person { flex: 1; min-width: 0; }

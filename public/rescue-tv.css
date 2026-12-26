@@ -90,3 +90,9 @@
 .rescue-crowd .rescue-pod > div { padding-top: .25em; gap: .15em .45em; }
 .rescue-crowd .rescue-pod .person { font-size: .58em; }
 .rescue-crowd .rescue-live-event { margin-top: 0; padding-top: .6em; min-height: 2.3em; flex: none; }
+
+/* Thirteen named squads rotate four at a time across every TV. */
+.rescue-large.rescue-crowd .rescue-pods { grid-template-rows: repeat(4, minmax(0, 1fr)); }
+.rescue-large.rescue-crowd .rescue-pod .person { font-size: .85em; }
+.rescue-large.rescue-crowd .rescue-pod header > b { font-size: .9em; }
+.rescue-large.rescue-crowd .rescue-scoreboard li { font-size: .95em; padding-block: .35em; }

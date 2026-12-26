@@ -128,9 +128,9 @@ const FAMILIAR_NAMES = ['Teta', 'Santa', 'a cousin'];
 const CLASSIC_THEMES = ['The Joes Family', 'Egyptian Family Life', 'Christmas Chaos'];
 const renderName = (text, name) => text.replaceAll('{name}', () => name);
 
-/** Up to 72 distinct suggestions, enough for three choices on 24 phones. */
+/** Three distinct choices per phone, including a full 50-player room. */
 export function suggestions(mode = 'classic', names = [], count = 3) {
-  const total = Number.isFinite(count) ? Math.min(72, Math.max(0, Math.floor(count))) : 3;
+  const total = Number.isFinite(count) ? Math.min(150, Math.max(0, Math.floor(count))) : 3;
   if (!total) return [];
   const joined = [...new Set((Array.isArray(names) ? names : []).filter((name) => typeof name === 'string').map((name) => name.trim().replace(/\s+/g, ' ').slice(0, 32)).filter(Boolean))];
   const people = joined.length ? joined : FAMILIAR_NAMES;
@@ -139,7 +139,8 @@ export function suggestions(mode = 'classic', names = [], count = 3) {
   if (mode === 'little') {
     const easy = WHISPERS_PROMPTS.filter((card) => card.easy);
     // Use every simple scene before adding familiar-name variations of those scenes.
-    const variants = [...new Set([...people, ...FAMILIAR_NAMES])].flatMap((name) => easy.map(({ text }) => text.slice(0, -1) + ' at ' + name + '’s party.'));
+    const extra = total > 72 ? ['an elf', 'a snowman', 'a reindeer', 'a penguin'] : [];
+    const variants = [...new Set([...people, ...FAMILIAR_NAMES, ...extra])].flatMap((name) => easy.map(({ text }) => text.slice(0, -1) + ' at ' + name + '’s party.'));
     candidates = [...shuffle(easy.map(({ text }) => text)), ...shuffle(variants)];
   } else if (mode === 'chaos') {
     candidates = shuffle(WHISPERS_PROMPTS.filter((card) => card.chaos)).map(({ text }) => renderName(text, person()));
@@ -154,5 +155,15 @@ export function suggestions(mode = 'classic', names = [], count = 3) {
     }
     candidates = mixed.map(({ text }) => renderName(text, person()));
   }
-  return [...new Set(candidates)].slice(0, total);
+  // Keep the original deal first. Larger rooms reuse the same curated scenes
+  // with familiar people or a party setting; no harder scenes enter Little Joes.
+  if (total > candidates.length && mode !== 'little') {
+    const pool = mode === 'chaos' ? WHISPERS_PROMPTS.filter(card => card.chaos) : WHISPERS_PROMPTS;
+    const familiar = [...new Set([...people, ...FAMILIAR_NAMES])];
+    const named = pool.filter(card => card.text.includes('{name}')).flatMap(({ text }) => familiar.map(name => renderName(text, name)));
+    candidates.push(...shuffle(named));
+    if (new Set(candidates).size < total) candidates.push(...shuffle(pool.flatMap(({ text }) =>
+      familiar.map(name => renderName(text, person()).slice(0, -1) + ' at ' + name + '’s party.'))));
+  }
+  return [...new Set(candidates)].filter(text => text.length <= 140).slice(0, total);
 }

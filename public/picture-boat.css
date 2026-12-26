@@ -94,3 +94,6 @@
 .pg-boat-crowded .pg-boat-seat-name { font-size: 0.91em; }
 .pg-boat-crowded .pg-boat-queue,
 .pg-boat-crowded .pg-boat-side-list { column-gap: 0.3em; row-gap: 0.22em; }
+.pg-boat-groups { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4em; min-width: 0; }
+.pg-boat-groups .pg-boat-seat { font-size: 1em; }
+.pg-boat-group-shores { grid-template-columns: minmax(0, 1fr) 2em minmax(0, 1fr); }

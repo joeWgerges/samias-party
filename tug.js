@@ -19,14 +19,14 @@ export const tug = {
     ], new Map());
   },
 
-  tugPull(round, teams, records) {
+  tugPull(round, teams, records, totals = new Map()) {
     for (const p of this.online()) { // latecomers join the smaller side
       if (!teams.some((t) => t.ids.includes(p.id))) [...teams].sort((x, y) => x.ids.length - y.ids.length)[0].ids.push(p.id);
     }
     if (teams.some((t) => !this.tugHere(t).length)) return this.lobby();
     const beats = [0];
     for (let gap = FIRST_GAP; beats.at(-1) < PULL_MS; gap = Math.max(LAST_GAP, gap * 0.985)) beats.push(Math.round(beats.at(-1) + gap));
-    this.go({ type: 'tug', phase: 'countdown', round, teams, records, beats, rope: 0, next: 0, taps: new Map() }, pace(5000), () => {
+    this.go({ type: 'tug', phase: 'countdown', round, teams, records, totals, beats, rope: 0, next: 0, taps: new Map() }, pace(5000), () => {
       this.go({ ...this.scene, phase: 'pull', startAt: Date.now() + 1500 });
       this.ticker = setInterval(() => this.tugTick(), 60);
     });
@@ -39,7 +39,7 @@ export const tug = {
   /** off is how far from beat k the phone was, in ms. */
   tugTap(id, k, off) {
     const s = this.scene;
-    if (s.type !== 'tug' || s.phase !== 'pull' || !s.teams.some((t) => t.ids.includes(id))) return;
+    if (s.type !== 'tug' || s.phase !== 'pull' || !this.players.get(id)?.connected || !s.teams.some((t) => t.ids.includes(id))) return;
     if (!Number.isInteger(k) || !Number.isFinite(off) || Math.abs(off) > 400 || k < s.next || k > s.next + 3 || k >= s.beats.length) return;
     const record = s.records.get(id) ?? { offs: [], sum: 0, count: 0 };
     s.records.set(id, record);
@@ -94,18 +94,25 @@ export const tug = {
     const team = s.teams[side];
     team.wins++;
     const gains = {};
-    for (const id of team.ids) if (this.players.has(id)) gains[id] = this.award(id, 100);
-    this.go({ ...s, phase: 'pullend', side, gains }, pace(5000), () => (team.wins >= PULLS_TO_WIN ? this.tugResults(side) : this.tugPull(s.round + 1, s.teams, s.records)));
+    for (const id of team.ids) if (this.players.has(id)) {
+      gains[id] = this.award(id, 100);
+      s.totals.set(id, (s.totals.get(id) ?? 0) + gains[id]);
+    }
+    this.go({ ...s, phase: 'pullend', side, gains }, pace(5000), () => (team.wins >= PULLS_TO_WIN ? this.tugResults(side) : this.tugPull(s.round + 1, s.teams, s.records, s.totals)));
   },
 
   tugResults(side) {
     const s = this.scene;
-    const gains = {};
+    const gains = Object.fromEntries(s.totals);
     const gain = (id, points) => { gains[id] = (gains[id] ?? 0) + this.award(id, points); };
     for (const id of s.teams[side].ids) if (this.players.has(id)) gain(id, 200);
-    const rhythm = [...s.records].filter(([id, r]) => this.players.has(id) && r.count >= 5).map(([id, r]) => ({ id, percent: Math.round((r.sum / r.count) * 100) })).sort((a, b) => b.percent - a.percent);
-    if (rhythm[0]?.percent) gain(rhythm[0].id, 100);
-    this.go({ type: 'tug', phase: 'results', side, teams: s.teams, rhythm, gains });
+    const rhythm = [...new Set(s.teams.flatMap((t) => t.ids))].filter((id) => this.players.has(id)).map((id) => {
+      const r = s.records.get(id);
+      return { id, percent: r?.count ? Math.round((r.sum / r.count) * 100) : 0, qualified: (r?.count ?? 0) >= 5 };
+    }).sort((a, b) => Number(b.qualified) - Number(a.qualified) || b.percent - a.percent);
+    const best = rhythm.filter((r) => r.qualified && r.percent > 0)[0]?.percent;
+    for (const r of rhythm) if (r.qualified && r.percent === best) gain(r.id, 100);
+    this.go({ type: 'tug', phase: 'results', side, teams: s.teams, rhythm, gains, resultsAt: Date.now() });
   },
 
   tugView(viewer, base) {
@@ -113,7 +120,7 @@ export const tug = {
     const teams = s.teams.map((t) => ({ name: t.name, wins: t.wins, ids: t.ids.filter((id) => this.players.has(id)) }));
     const mine = s.teams.findIndex((t) => t.ids.includes(viewer));
     const view = { ...base, teams, mine: mine < 0 ? null : mine };
-    if (s.phase === 'results') return { ...view, side: s.side, rhythm: s.rhythm, gains: s.gains };
+    if (s.phase === 'results') return { ...view, side: s.side, rhythm: s.rhythm, gains: s.gains, resultsAt: s.resultsAt };
     if (s.phase === 'pullend') return { ...view, rope: s.rope, side: s.side, gains: s.gains };
     return { ...view, rope: Math.round(s.rope), beats: s.beats, startAt: s.startAt ?? null };
   },

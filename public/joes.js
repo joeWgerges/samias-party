@@ -1,5 +1,5 @@
 import { html, useEffect, useLayoutEffect } from '/vendor/preact.js';
-import { byId, Person, useSeconds } from '/shared.js';
+import { byId, Person, useSeconds, useTVPage } from '/shared.js';
 import { speak, hush, sfx } from '/sound.js';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -14,26 +14,32 @@ function RoundClock({ s }) {
   </div>`;
 }
 
-function Award({ view }) {
+function Award({ view, tv = false }) {
   const s = view.scene;
   const who = byId(view);
   const winners = s.winners ?? [];
+  const paged = useTVPage(view, winners, 6);
+  const large = s.ranking.length > 24 && winners.length > 6;
+  const visible = large ? (tv ? paged.items : winners.slice(0, 6)) : winners;
   return html`<header class="joes-award"><span class="joes-trophy" aria-hidden="true">🏆</span>
     <p class="kicker">Who Knows the Joes?</p>
     <h1>${winners.length ? 'Knows the Joes Best' : 'More surprises to discover'}</h1>
-    <div class=${`joes-winners ${winners.length > 6 ? 'joes-winners-many' : ''}`}>${winners.map((id) => html`<${Person} key=${id} p=${who(id)} />`)}</div>
+    <div class=${`joes-winners ${winners.length > 6 ? 'joes-winners-many' : ''}`}>${visible.map((id) => html`<${Person} key=${id} p=${who(id)} />`)}</div>
+    ${large && html`<p class="joes-page">${winners.length} joint winners · ${tv ? `Names ${paged.start + 1}–${paged.start + paged.items.length} · page ${paged.page + 1} / ${paged.pages}` : 'Your result is below.'}</p>`}
     <p>${winners.length > 1 ? 'A family tie! These players had the most correct guesses.' : winners.length ? 'The most correct guesses in this game.' : 'No correct guesses this time. Try another round together.'}</p>
   </header>`;
 }
 
-function Scoreboard({ view }) {
+function Scoreboard({ view, tv = false }) {
   const s = view.scene;
   const who = byId(view);
-  return html`<ol class=${`joes-scores ${s.ranking.length > 9 ? 'joes-many' : ''}`}>
-    ${(s.ranking ?? []).map((r) => html`<li key=${r.id} class=${(s.winners ?? []).includes(r.id) ? 'joes-winner' : ''}>
+  const paged = useTVPage(view, s.ranking ?? [], 12);
+  const large = tv && s.ranking.length > 24;
+  return html`<div>${large && html`<p class="joes-page">Players ${paged.start + 1}–${paged.start + paged.items.length} of ${s.ranking.length} · page ${paged.page + 1} / ${paged.pages}</p>`}<ol start=${large ? paged.start + 1 : 1} class=${`joes-scores ${s.ranking.length > 9 ? 'joes-many' : ''}`}>
+    ${(large ? paged.items : s.ranking ?? []).map((r) => html`<li key=${r.id} class=${(s.winners ?? []).includes(r.id) ? 'joes-winner' : ''}>
       <${Person} p=${who(r.id)} /><span>${r.right} right</span><b>+${r.points}</b>
     </li>`)}
-  </ol>`;
+  </ol></div>`;
 }
 
 function RevealLine({ s, name }) {
@@ -54,7 +60,8 @@ function Answer({ s, option, index, view, onPick }) {
     ${!reveal && s.pick === index && html`<span class="joes-check" aria-label="Your locked answer">✓</span>`}
   </div>
   ${reveal && html`<div class=${`joes-picks ${members.length > 6 || s.total > 12 ? 'joes-picks-many' : ''}`}>
-    ${members.map((id) => html`<span key=${id} class="joes-voter"><${Person} p=${who(id)} />${(s.gains?.[id] ?? 0) > 0 && html`<b>+${s.gains[id]}</b>`}</span>`)}
+    ${(s.total > 24 ? [] : members).map((id) => html`<span key=${id} class="joes-voter"><${Person} p=${who(id)} />${(s.gains?.[id] ?? 0) > 0 && html`<b>+${s.gains[id]}</b>`}</span>`)}
+    ${s.total > 24 && members.length > 0 && html`<b class="joes-guess-count">${members.length} ${members.length === 1 ? 'guess' : 'guesses'}</b>`}
     ${!members.length && html`<small class="joes-empty">No guesses here</small>`}
   </div>`}`;
   const cls = `joes-answer joes-${COLORS[index]} ${correct ? 'joes-correct' : ''} ${!reveal && s.pick === index ? 'joes-selected' : ''}`;
@@ -78,7 +85,7 @@ export function JoesTV({ view, sound }) {
   useEffect(() => {
     if ((s.phase === 'reveal' || s.phase === 'results') && sound) sfx.reveal();
   }, [s.phase, sound]);
-  if (s.phase === 'results') return html`<main class="joes-tv joes-results"><${Award} view=${view} /><section class="patch joes-score-patch"><${Scoreboard} view=${view} /></section></main>`;
+  if (s.phase === 'results') return html`<main class=${`joes-tv joes-results ${s.ranking.length > 24 ? 'joes-large' : ''}`}><${Award} view=${view} tv=${true} /><section class="patch joes-score-patch"><${Scoreboard} view=${view} tv=${true} /></section></main>`;
   return html`<main class=${`joes-tv joes-phase-${s.phase} ${s.total > 12 ? 'joes-crowd' : ''}`}>
     <header class="joes-topline"><div><p class="kicker">Who Knows the Joes? · ${s.round} of ${s.rounds}</p><p class="joes-featured"><${Person} p=${byId(view)(s.featured)} /> is in the spotlight</p></div><${RoundClock} s=${s} /></header>
     <h1 class="joes-question">${s.question}</h1>
@@ -101,7 +108,7 @@ export function JoesPhone({ view, send }) {
     if (s.phase !== 'play' || !s.playing || s.pick !== null && s.pick !== undefined) return;
     send({ t: 'joesPick', sceneId: view.sceneId, option });
   };
-  if (s.phase === 'results') return html`<main class="screen joes-phone joes-results"><${Award} view=${view} /><section class="patch joes-score-patch"><${Scoreboard} view=${view} /></section></main>`;
+  if (s.phase === 'results') return html`<main class="screen joes-phone joes-results">${s.ranking.length > 24 && html`<section class="patch joes-own-score"><b>Your result</b><p>${s.ranking.find(r => r.id === view.me.id)?.right ?? 0} right · +${s.ranking.find(r => r.id === view.me.id)?.points ?? 0} points</p></section>`}<${Award} view=${view} /><section class="patch joes-score-patch"><${Scoreboard} view=${view} /></section></main>`;
   const locked = s.pick !== null && s.pick !== undefined;
   const reveal = s.phase === 'reveal';
   return html`<main class=${`screen joes-phone joes-phase-${s.phase}`}>

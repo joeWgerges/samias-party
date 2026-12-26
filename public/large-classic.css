@@ -1,0 +1,77 @@
+/* Large rooms keep readable individual boards, drawings and scores in server-clock pages. */
+.classic-page-note { font-size: .82em; font-weight: 700; color: var(--gold); line-height: 1.3; }
+.patch .classic-page-note { color: var(--ink-soft); margin-bottom: .65em; }
+.host .stage main.classic-large { padding: 1em 2em; gap: 1em; }
+.host .classic-large h1 { font-size: 2.5em; }
+.host .classic-large .kicker { font-size: 1em; }
+.host .classic-large.split { grid-template-columns: .85fr 1.35fr; gap: 1.8em; }
+.classic-large.split .shout { min-width: 0; }
+.classic-large.split > .patch { width: 100%; padding: 1em; min-width: 0; }
+.classic-large .shout .hero { height: 16vh; margin-bottom: .7em; }
+.classic-large .shout p { font-size: 1.06em; }
+.classic-large .shout .kicker { margin-bottom: .8em; }
+.classic-large .ranking.many, .classic-large .order.many { font-size: .94em; gap: .45em .85em; }
+.classic-large .ranking li { min-width: 0; gap: .3em; display: grid; grid-template-columns: 1.25em minmax(0,1fr) auto; align-items: center; }
+.classic-large .ranking li::before { width: auto; grid-column: 1; grid-row: 1 / 3; }
+.classic-large .ranking .person { grid-column: 2; }
+.classic-large .ranking .person .knit { width: 1.35em; height: 1.35em; }
+.classic-large .ranking b { grid-column: 3; grid-row: 1; margin: 0; }
+.classic-large .ranking small { display: block; grid-column: 2 / 4; grid-row: 2; margin: 0; font-size: .7em; white-space: normal; }
+.classic-large .order.many { row-gap: .2em; }
+.classic-large .order.many li { padding: .16em .3em; min-width: 0; }
+.classic-large .accuse { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7em; font-size: .9em; }
+.classic-large .accuse li { min-width: 0; }
+.classic-large .accuse small { padding-left: 0; font-size: .75em; }
+.classic-large .tracks.two { font-size: .88em; gap: .4em 1em; }
+.classic-large .tracks li { min-width: 0; grid-template-columns: minmax(0,1fr) 1.05fr 1em; gap: .4em; padding: 0 .6em; }
+.classic-large .tracks .person { font-size: .94em; }
+.classic-large .pips { gap: .15em; }
+.classic-large .tracks .pips i { width: .45em; height: .45em; }
+.classic-large .tough p { font-size: 1em; }
+.classic-large .tough small { font-size: .75em; }
+.classic-large .boards { gap: .7em 1em; }
+.classic-large .mini figcaption { font-size: .9em; }
+.classic-large .answer { --tile: 2.2em; }
+.classic-large.wordle-tv header { gap: 1em; }
+.classic-large.wordle-tv .count { font-size: 1.1em; }
+.classic-artists { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .6em 1em; width: 100%; }
+.classic-artists li { min-width: 0; display: flex; align-items: center; gap: .3em; text-align: left; opacity: .55; }
+.classic-artists li.done { opacity: 1; }
+.classic-artists .person { min-width: 0; font-size: .9em; }
+.classic-artists b { margin-left: auto; color: var(--gold); }
+.host .classic-large.sketching h1 { font-size: 2.7em; }
+.classic-large.sketching { gap: .8em; }
+.classic-large.classic-sketch .gallery { gap: 1.2em .8em; padding-top: .25em; }
+.classic-large.classic-sketch .frame b { font-size: .78em; }
+.classic-large.classic-sketch .named figcaption { font-size: .78em; }
+.classic-teams .classic-page-note { font-size: .65em; }
+.classic-teams .order { font-size: .88em; }
+.classic-teams .person .knit { width: 1.3em; height: 1.3em; }
+.classic-large.finale { grid-template-rows: minmax(0,1fr) auto; gap: 1em 1.8em; }
+.classic-large.finale .awards { gap: 1em; font-size: .8em; }
+.classic-large.finale .awards small { font-size: .82em; }
+/* All 50 racers run together in five independent, labelled tracks. */
+.host .stage main.crowd-race { padding: .8em 1.4em 1em !important; gap: .65em; }
+.crowd-race header { min-height: 2.7em; }
+.crowd-race .track.crowd-track { padding: 0; grid-template-columns: repeat(5,minmax(0,1fr)); grid-template-rows: repeat(var(--race-rows), minmax(0,1fr)); align-content: stretch; gap: .45em .75em; }
+.crowd-track .lane { min-width: 0; min-height: 0; container-type: normal; background: #f7ecd6; }
+.crowd-track .lane-name { position: absolute; top: 1px; left: 5px; right: 7px; translate: none; font-size: clamp(12px,.78em,22px); line-height: 17px; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; z-index: 1; }
+.crowd-track .finish { display: none; }
+.crowd-track .lane-finish { position: absolute; right: 3px; top: 20px; bottom: 1px; width: 5px; border-radius: 2px; background: repeating-linear-gradient(45deg,#d8263c 0 3px,#fff 3px 6px); }
+.crowd-track canvas { pointer-events: none; }
+.crowd-race .santa { right: 2em; height: 23vh; }
+@media (max-height: 650px) {
+  .host .classic-large h1 { font-size: 2.2em; }
+  .classic-large .ranking.many, .classic-large .order.many { font-size: .88em; gap: .35em .8em; }
+  .classic-large .shout .hero { height: 13vh; }
+  .host .classic-large.sketching h1 { font-size: 2.3em; }
+}
+/* Existing 21–24-person rooms retain one screen with room for long names. */
+.host .split:has(.ranking li:nth-child(21)), .host .split:has(.order.many li:nth-child(21)) { grid-template-columns: .85fr 1.35fr; gap: 1.8em; }
+.host .split:has(.ranking li:nth-child(21)) .ranking.many { font-size: .79em; gap: .16em .8em; }
+.host .split:has(.ranking li:nth-child(21)) .ranking .knit { width: 1.4em; height: 1.4em; }
+.host .split:has(.order.many li:nth-child(21)) .order.many { font-size: .8em; gap: .1em .5em; }
+.host .split:has(.order.many li:nth-child(21)) .order.many li { padding: .08em .3em; }
+.host .teams:has(li:nth-child(11)) .order.tight { font-size: .8em; }
+.host .teams:has(li:nth-child(11)) .order.tight li { padding: .08em .3em; }
+.host .teams:has(li:nth-child(11)) .order.tight .knit { height: 1.4em; width: 1.4em; }
