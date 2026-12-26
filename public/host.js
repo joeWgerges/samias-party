@@ -1,18 +1,46 @@
 import { html, render, useState, useEffect, useRef } from '/vendor/preact.js';
 import { dressPage, knit, knitCanvas } from '/knit.js';
-import { BRAND_TITLE, BRAND_SLOGAN, apiUrl, roomFromLocation, connect, syncClock, useSeconds, Timer, Knit, Person, Steps, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
+import { BRAND_TITLE, BRAND_SLOGAN, apiUrl, roomFromLocation, savedHost, rememberHost, forgetHost, connect, syncClock, useSeconds, Timer, Knit, Person, Steps, ModePicker, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
 import { live, Snow, SnowResults, Duel, DuelResults, Tug, TugResults } from '/arena-tv.js';
 import { Slice, SliceResults, Flick, FlickResults } from '/swipe-tv.js';
+import { PresentTV } from '/present-tv.js';
+import { PresentAudio } from '/present-audio.js';
+import { WhispersTV } from '/whispers-tv.js';
+import { RescueTV } from '/rescue-tv.js';
+import { ClueTV } from '/bible.js';
+import { findMode } from '/modes.js';
+import { JoesTV } from '/joes.js';
 import { unlockSound, soundOn, startSong, stopSong, sfx, speak, hush } from '/sound.js';
 
 dressPage();
 let paintRace = () => {};
 let net;
 
+let tvAuthenticated = false;
+let tvWakeLock;
+let requestingWake = false;
+async function keepTVAwake() {
+  if (!tvAuthenticated || document.hidden || requestingWake || tvWakeLock?.released === false || !navigator.wakeLock?.request) return;
+  requestingWake = true;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!tvAuthenticated) { await lock.release(); return; }
+    tvWakeLock = lock;
+    lock.addEventListener('release', () => { if (tvWakeLock === lock) tvWakeLock = null; });
+  } catch { /* unsupported or denied by the TV browser */ }
+  finally { requestingWake = false; }
+}
+function setTVActive(active) {
+  const becameActive = active && !tvAuthenticated;
+  tvAuthenticated = active;
+  if (becameActive) keepTVAwake();
+  else if (!active) { tvWakeLock?.release().catch(() => {}); tvWakeLock = null; }
+}
+
 function Controls({ view }) {
   if (!view.controls.length) return null;
   return html`<footer class="controls">
-    ${view.controls.map((c, i) => html`<button class=${c.quiet ? 'quiet' : 'primary'} onClick=${() => net.send({ t: 'control', do: c.do, sceneId: view.sceneId })}>${c.label}${i === 0 && !c.quiet ? html`<kbd>space</kbd>` : ''}</button>`)}
+    ${view.controls.map((c, i) => html`<button aria-label=${c.label} class=${c.quiet ? 'quiet' : 'primary'} onClick=${() => net.send({ t: 'control', do: c.do, sceneId: view.sceneId })}>${c.label}${i === 0 && !c.quiet ? html`<kbd>space</kbd>` : ''}</button>`)}
   </footer>`;
 }
 
@@ -61,6 +89,7 @@ function Lobby({ view }) {
     <${JoinCode} links=${view.links} roomCode=${view.roomCode} />
     <section class="patch guests">
       <div class="guests-top"><h2>${players.length ? (scored ? 'Scores' : `${players.length} at the party`) : 'Waiting for the first guest'}</h2>
+        ${players.length > 0 && view.saveStatus && html`<span class=${`save-status ${view.saveStatus}`} role="status">${view.saveStatus === 'saved' ? 'Scores saved' : view.saveStatus === 'saving' ? 'Saving scores…' : 'Save retrying…'}</span>`}
         ${scored && html`<button class="primary crown" onClick=${() => net.send({ t: 'control', do: 'finale', sceneId: view.sceneId })}>Crown the winner</button>`}</div>
       ${players.length > 0 && html`<ul class=${players.length > 12 ? 'many' : ''}>${players.map((p) => html`<li key=${p.id} class=${p.connected ? '' : 'away'}>
         <${Person} p=${p} />
@@ -77,9 +106,10 @@ function Lobby({ view }) {
   </main>`;
 }
 
-const Intro = ({ view }) => html`<main class="intro">
+const Intro = ({ view }) => html`<main class=${view.scene.mode ? 'intro has-modes' : 'intro'}>
   <${Knit} name=${RULES[view.scene.game].icon} color="#F7ECD6" cls="hero" />
-  <div><h1>${RULES[view.scene.game].title}</h1><section class="patch"><${Steps} game=${view.scene.game} /></section></div>
+  <div><h1>${RULES[view.scene.game].title}</h1><section class="patch"><${Steps} game=${view.scene.game} /></section>
+    <${ModePicker} view=${view} send=${(msg) => net.send(msg)} /></div>
 </main>`;
 
 function Countdown({ endsAt }) {
@@ -88,7 +118,7 @@ function Countdown({ endsAt }) {
   return html`<div class="big-count" key=${left}>${left || 'Go'}</div>`;
 }
 
-// One canvas for every reindeer, so 24 runners cost about the same as two.
+// One canvas for every husky, so 24 runners cost about the same as two.
 function drawRace(track, runners, live) {
   const canvas = track.querySelector('canvas');
   const ctx = canvas.getContext('2d');
@@ -101,7 +131,7 @@ function drawRace(track, runners, live) {
     const finish = track.querySelector('.finish').offsetLeft;
     lanes = [...track.querySelectorAll('.lane')].map((el, i) => {
       const stitchSize = (el.offsetHeight * 0.94 * scale) / 12.3;
-      const [run, stride, caught] = [['runA', runners[i].color], ['runB', runners[i].color], ['runA', '#5b5353']].map(([name, color]) => knitCanvas(name, color, stitchSize));
+      const [run, stride, caught] = [['huskyA', runners[i].color], ['huskyB', runners[i].color], ['huskyA', '#5b5353']].map(([name, color]) => knitCanvas(name, color, stitchSize));
       return { id: runners[i].id, left: el.offsetLeft * scale, top: (el.offsetTop + el.offsetHeight * 0.03) * scale, run, stride, caught, length: (finish - el.offsetLeft) * scale - run.width };
     });
   };
@@ -164,7 +194,7 @@ function RaceResults({ view }) {
   useEffect(() => sfx.reveal(), []);
   const [first] = view.scene.ranking;
   return html`<main class="split">
-    <div class="shout"><${Knit} name="runA" color=${who(first.id).color} cls="hero" /><h1>${who(first.id).name} wins</h1></div>
+    <div class="shout"><${Knit} name="huskyA" color=${who(first.id).color} cls="hero" /><h1>${who(first.id).name} wins</h1></div>
     <section class="patch"><ol class=${`ranking ${view.players.length > 12 ? 'many' : ''}`}>${view.scene.ranking.map((r) => html`<li key=${r.id}><${Person} p=${who(r.id)} />
       <small>${r.seconds ? `${r.seconds.toFixed(1)}s` : 'Still running'}${r.flinches ? `, caught ${r.flinches}×` : ''}</small><b>+${r.points}</b></li>`)}</ol></section>
   </main>`;
@@ -229,13 +259,13 @@ function Trivia({ view }) {
   useEffect(() => { if (!over && s.finished) sfx.join(); }, [s.finished]);
   useEffect(() => { if (over) { sfx.reveal(); if (s.toughest) speak(`The toughest question was: ${s.toughest.q} The answer: ${s.toughest.answer}.`); } }, [over]);
   useEffect(() => hush, []);
-  if (!over) return html`<main class="wordle-tv pace"><header><div><p class="kicker">Christmas Bible Trivia</p><h1>Go at your own pace</h1></div><p class="count">${s.finished} of ${s.racing} finished</p></header>
+  if (!over) return html`<main class="wordle-tv pace"><header><div><p class="kicker">Bible Trivia · ${findMode('trivia', s.mode).title}</p><h1>Go at your own pace</h1></div><p class="count">${s.finished} of ${s.racing} finished</p></header>
     <ul class=${`tracks ${s.board.length > 8 ? 'two' : ''}`} style=${`--rows:${Math.ceil(s.board.length / (s.board.length > 8 ? 2 : 1))}`}>${s.board.map((b) => html`<li key=${b.id} class=${b.at >= s.total ? 'home' : ''}>
       <${Person} p=${who(b.id)} /><span class="pips">${Array.from({ length: s.total }, (_, i) => html`<i key=${i} class=${b.marks[i] === undefined ? '' : b.marks[i] ? 'yes' : 'no'}></i>`)}</span><b>${b.marks.filter(Boolean).length}</b></li>`)}</ul></main>`;
   const best = s.ranking[0]?.right ?? 0;
   const top = s.ranking.filter((r) => r.right === best);
-  return html`<main class="split"><div class="shout"><p class="kicker">Christmas Bible Trivia</p>
-      <h1>${!best ? 'Time to read Luke 2' : top.length > 2 ? `${top.length}-way tie on ${best}` : top.length > 1 ? `${list(top.map((r) => who(r.id).name))} tie` : `${who(top[0].id).name} wins`}</h1>
+  return html`<main class="split"><div class="shout"><p class="kicker">Bible Trivia · ${findMode('trivia', s.mode).title}</p>
+      <h1>${!best ? 'Try another round!' : top.length > 2 ? `${top.length}-way tie on ${best}` : top.length > 1 ? `${list(top.map((r) => who(r.id).name))} tie` : `${who(top[0].id).name} wins`}</h1>
       ${s.toughest ? html`<section class="patch tough"><h2>Toughest question</h2><p>${s.toughest.q}</p><p><b>${s.toughest.answer}</b></p><small>${s.toughest.ref}. ${s.toughest.right ? `${s.toughest.right} of ${s.toughest.asked} got it.` : 'Nobody got it.'}${s.toughest.note ? ` ${s.toughest.note}` : ''}</small></section>` : html`<p>Not one wrong answer in the room.</p>`}</div>
     <section class="patch"><ol class=${`ranking ${s.ranking.length > 12 ? 'many' : ''}`}>${s.ranking.map((r) => html`<li key=${r.id}><${Person} p=${who(r.id)} /><small>+${r.points}</small><b>${r.right} of ${s.total}</b></li>`)}</ol></section></main>`;
 }
@@ -299,8 +329,14 @@ function Finale({ view }) {
   </main>`;
 }
 
-function Screen({ view }) {
+function Screen({ view, sound }) {
   const { type, phase } = view.scene;
+  const send = (msg) => net.send(msg);
+  if (type === 'whispers') return html`<${WhispersTV} view=${view} sound=${sound} send=${send} />`;
+  if (type === 'clues') return html`<${ClueTV} view=${view} sound=${sound} />`;
+  if (type === 'rescue') return html`<${RescueTV} view=${view} sound=${sound} send=${send} />`;
+  if (type === 'present') return html`<${PresentTV} view=${view} sound=${sound} /><${PresentAudio} view=${view} sound=${sound} />`;
+  if (type === 'joes') return html`<${JoesTV} view=${view} sound=${sound} />`;
   if (type === 'intro') return html`<${Intro} view=${view} />`;
   if (type === 'race') return phase === 'results' ? html`<${RaceResults} view=${view} />` : html`<${Race} view=${view} />`;
   if (type === 'impostor') return html`<${Impostor} view=${view} />`;
@@ -348,14 +384,21 @@ function App() {
   function connectHost(code, key) {
     net?.stop();
     let count = 0;
-    net = connect(`/ws?room=${encodeURIComponent(code)}&role=host&key=${encodeURIComponent(key)}`, {
+    let rememberedConnection = false;
+    let lastRemembered = 0;
+    net = connect(`/ws?room=${encodeURIComponent(code)}&role=tv`, {
+      onOpen: () => { rememberedConnection = false; net.send({ t: 'openTV', key }); },
       onStatus: setOnline,
-      onDenied: () => setStatus('denied'),
-      onNotFound: () => setStatus('notfound'),
+      onDenied: () => { setTVActive(false); forgetHost(code); setStatus('denied'); },
+      onNotFound: () => { setTVActive(false); forgetHost(code); setStatus('notfound'); },
       onMessage: (msg) => {
+        if (msg.t === 'denied') { setTVActive(false); forgetHost(code); setStatus('denied'); net.stop(); return; }
+        if (msg.t === 'missing' || msg.t === 'notfound') { setTVActive(false); forgetHost(code); setStatus('notfound'); net.stop(); return; }
         if (msg.t === 'tick') live.tick(msg);
         if (msg.t === 'race') paintRace(msg.progress);
         if (msg.t !== 'view') return;
+        setTVActive(true);
+        if (!rememberedConnection || Date.now() - lastRemembered > 15 * 60_000) { rememberHost(code, key); rememberedConnection = true; lastRemembered = Date.now(); }
         keepFresh(msg.view.version);
         syncClock(msg.view.now);
         const savedAdmin = remembered.get(code);
@@ -370,27 +413,37 @@ function App() {
 
   useEffect(() => {
     const code = roomFromLocation();
-    const urlKey = new URLSearchParams(location.search).get('key') || '';
+    const urlKey = new URLSearchParams(location.hash.slice(1)).get('key') || new URLSearchParams(location.search).get('key') || '';
     if (!code) {
       startFreshRoom();
     } else {
       let key = urlKey;
       if (!key) {
-        try { key = sessionStorage.getItem(`samia-host:${code}`) || ''; } catch { key = ''; }
+        try { key = sessionStorage.getItem(`samia-host:${code}`) || savedHost(code)?.key || ''; } catch { key = savedHost(code)?.key || ''; }
       } else {
         try { sessionStorage.setItem(`samia-host:${code}`, key); } catch { /* private window */ }
       }
+      if (urlKey) history.replaceState(null, '', `/host/${code}`);
       connectHost(code, key);
     }
-    const unlock = () => unlockSound().then(() => setSound(soundOn()));
+    const unlock = () => { keepTVAwake(); unlockSound().then(() => setSound(soundOn())); };
     addEventListener('pointerdown', unlock);
-    addEventListener('keydown', (e) => {
+    const onKey = (e) => {
       unlock();
       const v = latest.current;
       if (e.code !== 'Space' || e.repeat || !v?.controls.length || v.controls[0].quiet || e.target.closest?.('button')) return;
       e.preventDefault();
       net.send({ t: 'control', do: v.controls[0].do, sceneId: v.sceneId });
-    });
+    };
+    addEventListener('keydown', onKey);
+    document.addEventListener('visibilitychange', keepTVAwake);
+    return () => {
+      removeEventListener('pointerdown', unlock);
+      removeEventListener('keydown', onKey);
+      document.removeEventListener('visibilitychange', keepTVAwake);
+      net?.stop();
+      setTVActive(false);
+    };
   }, []);
 
   if (status === 'denied') return html`<main class="loading host-notice">
@@ -418,7 +471,7 @@ function App() {
   </main>`;
   if (!view) return html`<main class="loading"><h1>${BRAND_TITLE}</h1></main>`;
   return html`<div class=${`stage on-${view.scene.type}`}>
-    <${Screen} view=${view} key=${view.scene.type + (view.scene.phase === 'results')} />
+    <${Screen} view=${view} sound=${sound} key=${view.scene.type + (view.scene.phase === 'results')} />
     <${Controls} view=${view} />
     ${!sound && html`<button class="sound" onClick=${() => {}}>Turn sound on</button>`}
     ${!online && html`<div class="offline">Lost the connection. Trying again</div>`}

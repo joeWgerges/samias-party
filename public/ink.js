@@ -2,8 +2,8 @@
 // A drawing is a list of strokes: { k: id, c: color, w: size, p: [x, y, x, y, ...] } on a 1000 by 1000 sheet.
 export const SHEET = 1000;
 export const PAPER = '#FFFBF2';
-export const INKS = ['#2A1518', '#D8263C', '#E8762C', '#F2B632', '#2E7D5B', '#2C6FBF', '#8A5A2B', '#F0BE96', PAPER];
-export const INK_NAMES = ['Black', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Brown', 'Peach', 'Eraser'];
+export const INKS = ['#2A1518', '#D8263C', '#E8762C', '#F2B632', '#2E7D5B', '#2C6FBF', '#8A5A2B', '#F0BE96', '#8145BA', '#E14C8C', '#159894', '#79818D', PAPER];
+export const INK_NAMES = ['Black', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Brown', 'Peach', 'Purple', 'Pink', 'Teal', 'Grey', 'Eraser'];
 export const SIZES = [10, 26, 64];
 const MAX_NUMBERS = 16_000;
 const MAX_STROKES = 600;
@@ -11,7 +11,7 @@ const MAX_STROKES = 600;
 /** Keep only what a drawing can contain. Everything from a phone goes through here. */
 export function cleanStroke(raw) {
   const { k, c, w, p } = raw ?? {};
-  if (!Number.isFinite(k) || !INKS[c] || !SIZES[w] || !Array.isArray(p) || p.length < 2) return null;
+  if (!Number.isFinite(k) || !Number.isInteger(c) || !INKS[c] || !Number.isInteger(w) || !SIZES[w] || !Array.isArray(p) || p.length < 2) return null;
   const points = p.slice(0, p.length - (p.length % 2)).map((n) => Math.max(0, Math.min(SHEET, Math.round(Number(n)) || 0)));
   return { k, c, w, p: points };
 }

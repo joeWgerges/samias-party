@@ -1,0 +1,115 @@
+/* Who Knows the Joes? Shared colors and answer letters match on TV and phones. */
+.joes-answer { --answer-color: #A92036; --answer-dark: #711527; background: var(--answer-color); color: #fff; border: 2px solid #ffffff44; border-radius: 15px; padding: .85em 1em; text-align: left; min-width: 0; box-shadow: 0 4px 0 var(--answer-dark); position: relative; }
+.joes-red { --answer-color: #A92036; --answer-dark: #711527; }
+.joes-blue { --answer-color: #21568E; --answer-dark: #163B64; }
+.joes-green { --answer-color: #216044; --answer-dark: #153D2D; }
+.joes-yellow { --answer-color: #F0C654; --answer-dark: #AC7F1D; color: #2A1518; }
+.joes-answer-heading { display: flex; align-items: center; gap: .8em; min-width: 0; }
+.joes-answer strong { font-family: Body, sans-serif; font-weight: 700; line-height: 1.18; overflow-wrap: anywhere; text-wrap: pretty; }
+.joes-letter { display: inline-grid; place-items: center; flex: none; width: 1.8em; height: 1.8em; font: 400 1.1em Display, sans-serif; border-radius: 50%; background: #0002; border: 1px solid #fff5; }
+.joes-yellow .joes-letter { border-color: #2A151855; }
+.joes-check { margin-left: auto; font: 700 1.2em Body, sans-serif; }
+.joes-correct { outline: 4px solid var(--cream); outline-offset: 3px; }
+.joes-selected { outline: 3px solid var(--cream); outline-offset: 2px; }
+.joes-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1em; min-height: 0; }
+.joes-clock { display: flex; align-items: center; gap: .55em; padding: .4em .75em; background: var(--cream); color: var(--ink); border-radius: 99px; flex: none; }
+.joes-clock b { font: 400 1.8em/1 Display, sans-serif; min-width: 1.2em; text-align: center; font-variant-numeric: tabular-nums; }
+.joes-clock span { font-size: .75em; font-weight: 700; max-width: 4em; line-height: 1.15; }
+.joes-clock.is-paused { background: var(--gold); }
+.joes-reveal-line, .joes-instruction { line-height: 1.35; }
+.joes-bonus { color: var(--gold); margin-left: .7em; font-weight: 700; }
+.joes-picks { display: flex; flex-wrap: wrap; align-content: start; gap: .35em .65em; padding-top: .7em; }
+.joes-voter { display: inline-flex; align-items: center; gap: .35em; min-width: 0; max-width: 100%; }
+.joes-voter .person { min-width: 0; }
+.joes-voter .knit { width: 1.25em; height: 1.25em; padding: .12em; border-radius: 4px; background: var(--cream); }
+.joes-voter b { font-size: .8em; white-space: nowrap; }
+.joes-empty { opacity: .8; }
+.joes-trophy { display: block; font-size: 3em; line-height: 1; }
+.joes-award { display: flex; flex-direction: column; justify-content: center; gap: .8em; align-items: start; }
+.joes-winners { display: flex; flex-wrap: wrap; gap: .55em 1em; max-width: 100%; }
+.joes-winners .person { max-width: 100%; }
+.joes-scores { display: grid; gap: .45em; }
+.joes-scores li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .8em; padding: .45em .5em; border-radius: 7px; }
+.joes-scores .joes-winner { background: #E8B23A44; }
+.joes-scores li > span:nth-child(2) { color: var(--ink-soft); font-size: .85em; white-space: nowrap; }
+.joes-scores li > b { font-size: .9em; color: var(--pine); }
+.host .stage.on-joes::before { height: 2.5em; }
+.host .stage main.joes-tv { display: flex; flex-direction: column; padding: 1em 2.5em 1.1em; gap: .85em; position: relative; overflow: auto; }
+.joes-tv .joes-topline { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.host .joes-tv .kicker { font-size: 1em; }
+.joes-featured { display: flex; align-items: center; flex-wrap: wrap; gap: .6em; margin-top: .25em; font-size: 1.05em; }
+.host .joes-tv h1.joes-question { font-size: clamp(1.5em, 4.1vh, 2.5em); max-width: 28em; line-height: 1.15; }
+.joes-tv .joes-instruction, .joes-tv .joes-reveal-line { font-size: 1.05em; }
+.joes-tv .joes-answers { flex: 1; grid-template-rows: repeat(2, minmax(min-content, 1fr)); gap: .9em 1.2em; }
+.joes-tv .joes-answer { display: flex; flex-direction: column; justify-content: center; padding: .8em 1em; }
+.joes-tv .joes-answer-heading { font-size: 1.4em; }
+.joes-tv .joes-picks { font-size: .82em; }
+.joes-tv .joes-picks-many { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: .72em; gap: .2em .45em; }
+.joes-tv .joes-picks-many .joes-voter { gap: .2em; }
+.joes-tv .joes-picks-many .person { gap: .2em; }
+.host .stage main.joes-crowd.joes-phase-reveal { padding-block: .6em .85em; gap: .55em; }
+.host .joes-crowd h1.joes-question { max-width: 100%; }
+.joes-crowd.joes-phase-reveal .joes-answer { padding: .55em .8em; }
+.joes-crowd.joes-phase-reveal .joes-answer-heading { font-size: 1.15em; }
+.joes-crowd .joes-picks { padding-top: .4em; }
+.joes-crowd .joes-picks:has(.joes-empty) { display: none; }
+.joes-progress { text-align: center; color: var(--cream-dim); font-size: .95em; }
+.joes-countdown { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #311018ed; backdrop-filter: blur(5px); z-index: 2; padding: 1em; text-align: center; }
+.joes-countdown p { font-size: 2em; font-weight: 700; overflow-wrap: anywhere; }
+.joes-countdown b { font: 400 min(27vh, 12em)/1 Display, sans-serif; color: var(--gold); animation: joes-count .3s ease-out; }
+@keyframes joes-count { from { transform: scale(1.2); opacity: .35; } to { transform: scale(1); opacity: 1; } }
+.host .stage main.joes-results { display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: 2em; }
+.joes-tv .joes-award h1 { font-size: 2.8em; }
+.joes-tv .joes-award p { font-size: 1.05em; }
+.joes-tv .joes-winners { font-size: 1.4em; }
+.joes-tv .joes-score-patch { padding: 1em; max-height: 100%; overflow: auto; }
+.joes-tv .joes-scores { font-size: 1.05em; }
+.joes-tv .joes-scores.joes-many { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: .8em; gap: .2em .7em; }
+.joes-tv .joes-scores.joes-many li { gap: .4em; padding: .25em; }
+.joes-tv .joes-scores.joes-many .person { gap: .3em; }
+.joes-tv .joes-scores.joes-many .person .knit { width: 1.3em; height: 1.3em; }
+.phone .screen.joes-phone { gap: .95em; padding-top: calc(1em + env(safe-area-inset-top)); padding-bottom: 1.8em; }
+.joes-phone .joes-phone-top { display: flex; align-items: center; justify-content: space-between; gap: .7em; }
+.joes-phone-top .kicker { text-align: left; }
+.joes-phone-top > div:first-child { min-width: 0; }
+.joes-phone-top > div:first-child > p:last-child { font-size: .85em; margin-top: .2em; overflow-wrap: anywhere; }
+.joes-phone .joes-clock { font-size: .8em; }
+.phone .joes-phone h1.joes-question { font: 700 1.4em/1.2 Body, sans-serif; text-wrap: pretty; }
+.joes-phone .joes-instruction { font-size: .95em; }
+.joes-phone .joes-answers { grid-template-columns: 1fr; gap: .8em; }
+.joes-phone button.joes-answer { min-height: 4.1em; width: 100%; padding: .7em .8em; }
+.joes-phone .joes-answer-heading { font-size: 1em; gap: .65em; }
+.joes-phone .joes-answer:disabled { opacity: 1; }
+.joes-phone .joes-answer:disabled:not(.joes-selected) { filter: saturate(.65); }
+.joes-phone .joes-bonus { display: block; margin: .45em 0 0; }
+.joes-phone .joes-picks { font-size: .85em; }
+.joes-personal-result { font-weight: 700; color: var(--gold); text-align: center; }
+.joes-phone .joes-award { text-align: center; align-items: center; }
+.phone .joes-phone .joes-award h1 { font-size: 2em; }
+.joes-phone .joes-winners { justify-content: center; }
+.joes-phone .joes-score-patch { padding: 1em .75em; }
+.joes-phone .joes-scores { gap: .2em; font-size: .95em; }
+.joes-phone .joes-scores li { gap: .4em; padding: .45em .25em; }
+.phone .shell:has(.joes-phone) .controls { position: relative; margin-top: auto; }
+.phone .shell:has(.joes-phone) .controls button { min-height: 3em; }
+@media (max-height: 650px) {
+  .phone .screen.joes-phone { gap: .65em; padding-block: calc(.7em + env(safe-area-inset-top)) .75em; }
+  .joes-phone .joes-answers { gap: .65em; }
+  .joes-phone button.joes-answer { min-height: 3.45em; padding-block: .5em; }
+  .host .stage.on-joes::before { height: 1.6em; }
+  .host .stage main.joes-tv { padding: .6em 2em .8em; gap: .55em; }
+  .joes-tv .joes-answer-heading { font-size: 1.2em; }
+  .joes-tv .joes-picks { padding-top: .45em; }
+  .host .stage.on-joes .controls { padding-bottom: .7em; }
+}
+@media (max-width: 360px) {
+  .phone .screen.joes-phone { padding-inline: .8em; }
+  .phone .joes-phone h1.joes-question { font-size: 1.25em; }
+  .joes-phone .joes-answer-heading { font-size: .95em; }
+}
+@media (prefers-reduced-motion: reduce) { .joes-countdown b { animation: none; } }
+
+.joes-tv .joes-winners.joes-winners-many { font-size: .95em; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35em .6em; width: 100%; }
+.joes-tv .joes-winners-many .person { gap: .3em; }
+.joes-tv .joes-winners-many .person .knit { width: 1.2em; height: 1.2em; }
+.joes-phone .joes-winners-many { font-size: .85em; gap: .3em .6em; }

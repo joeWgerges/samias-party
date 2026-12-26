@@ -37,7 +37,7 @@ export const snow = {
   },
 
   snowMove(id, x, y) {
-    const f = this.scene.type === 'snow' && this.scene.fighters.get(id);
+    const f = this.scene.type === 'snow' && this.scene.fighters?.get(id);
     if (!f || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const length = Math.hypot(x, y);
     const scale = length > 1 ? 1 / length : 1;
@@ -48,7 +48,7 @@ export const snow = {
 
   /** Held down, it keeps throwing. A quick tap always gets its one throw, even in the middle of a reload. */
   snowFire(id, on) {
-    const f = this.scene.type === 'snow' && this.scene.fighters.get(id);
+    const f = this.scene.type === 'snow' && this.scene.fighters?.get(id);
     if (!f) return;
     f.firing = on === true;
     if (f.firing) this.snowThrow(id);

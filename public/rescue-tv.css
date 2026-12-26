@@ -1,0 +1,92 @@
+.host .stage.on-rescue { background: linear-gradient(135deg,#122333,#163A43 65%,#102A31); }
+.host .stage.on-rescue::before { height: 1.7em; }
+.host .stage.on-rescue .controls { padding-bottom: .8em; }
+.host .stage.on-rescue .controls button { font-size: 1em; }
+.host .stage main.rescue-tv { padding: .8em 2em .7em; display: flex; flex-direction: column; gap: .8em; overflow: hidden; }
+.rescue-header { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.host .rescue-header .kicker { font-size: 1em; margin-bottom: .3em; }
+.host .rescue-header h1 { font-size: 2.4em; }
+.rescue-header .timer { font-size: 1.3em; }
+.on-rescue:has(.sound) .rescue-header { padding-right: 8em; }
+.rescue-content { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr); gap: 1.4em; flex: 1; min-height: 0; }
+.rescue-scene { display: flex; flex-direction: column; min-height: 0; gap: .7em; }
+.rescue-flight { flex: 1; min-height: 0; border: 1px solid #D0EBEB30; border-radius: 24px; overflow: hidden; background: #0E2036; }
+.rescue-sky { width: 100%; height: 100%; display: block; }
+.rescue-star { animation: rescue-twinkle 3s ease-in-out infinite alternate; animation-delay: var(--twinkle-delay); }
+@keyframes rescue-twinkle { to { opacity: .3; } }
+.rescue-sleigh-position { transform: translateY(var(--flight-y)); transition: transform 1.3s ease-in-out; }
+.rescue-sleigh-bob { transform-origin: 50% 50%; animation: rescue-float 3.5s ease-in-out infinite; }
+@keyframes rescue-float { 0%,100% { transform: translateY(-5px) rotate(var(--flight-tilt)); } 50% { transform: translateY(5px) rotate(0); } }
+.rescue-deer { animation: rescue-gallop .8s ease-in-out infinite alternate; animation-delay: var(--deer-delay); }
+@keyframes rescue-gallop { to { transform: translateY(-5px) rotate(-2deg); } }
+.rescue-trail circle { animation: rescue-spark .8s ease-in infinite; animation-delay: var(--spark-delay); }
+@keyframes rescue-spark { to { opacity: 0; transform: translateX(-20px); } }
+.rescue-snow circle { animation: rescue-drift 3s linear infinite; animation-delay: var(--snow-delay); }
+@keyframes rescue-drift { to { transform: translate(-35px,55px); opacity: 0; } }
+.rescue-danger .rescue-sleigh-bob { animation-duration: 1s; }
+.rescue-saved .rescue-sleigh-position { transform: translateY(-25px); }
+.rescue-health { padding: .65em 1em; border: 1px solid #D4EBE930; border-radius: 14px; background: #FFFFFF08; }
+.rescue-health > div { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: .35em; }
+.rescue-health b { color: #F0CE77; }
+.rescue-tv progress { display: block; width: 100%; height: .5em; border: 0; overflow: hidden; border-radius: 99px; background: #FFFFFF16; accent-color: #E8C66E; }
+.rescue-tv progress::-webkit-progress-bar { background: #FFFFFF16; border-radius: 99px; }
+.rescue-tv progress::-webkit-progress-value { background: linear-gradient(90deg,#6BAE9A,#F0D27D); border-radius: 99px; transition: width .4s; }
+.rescue-low .rescue-health progress::-webkit-progress-value { background: #ED7C73; }
+.rescue-health p { margin-top: .5em; color: #D2E0DD; font-size: .8em; }
+.rescue-missions { display: flex; flex-direction: column; min-height: 0; }
+.host .rescue-missions > h2 { font-size: 1.2em; margin-bottom: .6em; }
+.rescue-pods { display: grid; gap: .55em; min-height: 0; }
+.rescue-pod { border: 1px solid #E7C77845; padding: .6em .75em; background: linear-gradient(130deg,#E4C76C12,#FFFFFF03); border-radius: 14px; min-width: 0; }
+.rescue-pod header { display: flex; align-items: center; justify-content: space-between; margin-bottom: .3em; }
+.rescue-pod header > span { color: #E7CB8A; font-size: .75em; }
+.rescue-pod header > b { font-size: .9em; }
+.rescue-pod > div { display: flex; gap: .4em .7em; flex-wrap: wrap; padding-top: .4em; }
+.rescue-pod .person { font-size: .75em; max-width: 46%; }
+.rescue-pod .knit { width: 1.2em; height: 1.2em; padding: .1em; background: #FFF1D3; border-radius: 3px; }
+.rescue-footer { display: flex; justify-content: space-between; gap: 1em; align-items: center; color: #C9DAD6; font-size: .85em; }
+.rescue-footer b { color: #F0D27D; }
+.rescue-reward { margin-top: auto; text-align: center; font-weight: 700; padding-top: 1em; color: #F0D27D; }
+.rescue-missions:has(.rescue-pod:nth-child(5)) .rescue-pod { padding: .38em .6em; }
+.rescue-missions:has(.rescue-pod:nth-child(5)) .rescue-pod header { margin-bottom: .2em; }
+.rescue-missions:has(.rescue-pod:nth-child(5)) .rescue-pod > div { padding-top: .25em; }
+.rescue-missions:has(.rescue-pod:nth-child(5)) .rescue-pod .person { font-size: .65em; }
+@media (max-height:750px) { .host .stage main.rescue-tv { gap: .6em; } .host .rescue-header h1 { font-size: 2em; } .rescue-pods { gap: .4em; } .rescue-missions:has(.rescue-pod:nth-child(5)) .rescue-pod { padding: .25em .5em; } .rescue-health { padding: .5em .8em; } }
+@media (prefers-reduced-motion:reduce) { .rescue-tv *, .rescue-tv *::before { animation: none !important; transition: none !important; } }
+.rescue-goal { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-bottom: .5em; }
+.host .rescue-goal h2 { font-size: 1.1em; margin: 0; }
+.rescue-goal > b { color: #F0D27D; font-size: 1.5em; }
+.rescue-goal > p { grid-column: 1 / -1; text-align: right; font-size: .65em; color: #CBDCD5; }
+.rescue-live-event { margin-top: auto; padding-top: .65em; font-weight: 600; font-size: .8em; min-height: 2.6em; color: #CEE0D7; }
+.rescue-live-event.repair-success { color: #B2E9BB; }
+.rescue-result-icon { font-size: 3em; }
+.rescue-results-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.1fr 1fr; gap: 1.4em; }
+.rescue-results-picture { min-height: 0; display: flex; flex-direction: column; gap: .7em; }
+.rescue-result-message > h2 { font-size: 1.5em; color: #F0D27D; margin-bottom: .25em; }
+.rescue-result-message > p { font-size: .85em; color: #CDDFD8; }
+.rescue-results-panel { min-height: 0; display: flex; flex-direction: column; padding: 1em; }
+.host .rescue-results-panel > h2 { font-size: 1.1em; margin-bottom: .6em; }
+.rescue-results-panel > p { font-size: .75em; margin-top: auto; padding-top: .6em; color: var(--ink-soft); }
+.rescue-scoreboard { display: grid; gap: .3em; min-height: 0; }
+.rescue-scoreboard li { display: flex; align-items: center; gap: .6em; border-bottom: 1px dashed #CDB68C; padding: .35em 0; font-size: .85em; }
+.rescue-scoreboard .person { flex: 1; min-width: 0; }
+.rescue-scoreboard li > small { font-size: .75em; color: var(--ink-soft); white-space: nowrap; }
+.rescue-scoreboard li > b { color: var(--pine); }
+.rescue-crowd .rescue-scoreboard { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .2em .65em; }
+.rescue-crowd .rescue-results-body { grid-template-columns: .7fr 1.3fr; }
+.rescue-crowd .rescue-scoreboard li { gap: .35em; padding: .3em 0; font-size: .7em; }
+.rescue-crowd .rescue-scoreboard .knit { width: 1.15em; height: 1.15em; }
+.rescue-mission-report { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75em; }
+.rescue-mission-report li { display: flex; align-items: center; gap: .65em; border: 1px solid #D5DBB447; border-radius: 10px; padding: .55em .8em; }
+.rescue-mission-report li > span { color: #F0D27D; font-size: 1.8em; }
+.rescue-mission-report li b { font-size: .9em; }
+.rescue-mission-report li p { font-size: .7em; color: #CDDFD8; }
+@media(max-height:750px) { .rescue-crowd .rescue-scoreboard li { font-size: .65em; padding-block: .2em; } .rescue-crowd .rescue-pods { gap: .3em; } .rescue-crowd .rescue-live-event { font-size: .7em; } .rescue-mission-report li { padding: .3em .6em; } .rescue-crowd .rescue-goal > b { font-size: 1.2em; } }
+.rescue-crowd .rescue-pods { flex: 1; grid-template-rows: repeat(6,minmax(0,1fr)); gap: .35em; }
+.rescue-crowd .rescue-pod { padding: .25em .55em; display: flex; flex-direction: column; justify-content: center; }
+.rescue-crowd .rescue-pod header { margin-bottom: .15em; }
+.rescue-crowd .rescue-pod header > b { font-size: .76em; }
+.rescue-crowd .rescue-pod header > span { font-size: .66em; }
+.rescue-crowd .rescue-pod progress { height: .3em; flex: none; }
+.rescue-crowd .rescue-pod > div { padding-top: .25em; gap: .15em .45em; }
+.rescue-crowd .rescue-pod .person { font-size: .58em; }
+.rescue-crowd .rescue-live-event { margin-top: 0; padding-top: .6em; min-height: 2.3em; flex: none; }

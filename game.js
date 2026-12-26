@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { CATEGORIES, WORDLE_WORDS, CHARADES, FIRST_SKETCHES, SKETCHES, TRIVIA } from './content.js';
+import { CATEGORIES, WORDLE_WORDS, CHARADES, FIRST_SKETCHES, SKETCHES } from './content.js';
 import { addInk } from './public/ink.js';
 import { pick, rand, shuffle } from './util.js';
 import { snow } from './snow.js';
@@ -8,6 +8,12 @@ import { duel } from './duel.js';
 import { tug } from './tug.js';
 import { slice } from './slice.js';
 import { flick } from './flick.js';
+import { joes } from './joes.js';
+import { present } from './present.js';
+import { whispers } from './whispers.js';
+import { rescue } from './rescue.js';
+import { TRIVIA_BANKS, deal, clues } from './bible-games.js';
+import { MODES, findMode } from './public/modes.js';
 
 export const MAX_PLAYERS = 24;
 export const RACE_GOAL = 160;
@@ -36,7 +42,12 @@ export const GAMES = {
   wordle: { title: 'Wordle Race', min: 2 },
   charades: { title: 'Reverse Charades', min: 3 },
   sketch: { title: 'Sketch-Off', min: 3 },
-  trivia: { title: 'Christmas Bible Trivia', min: 2 },
+  trivia: { title: 'Bible Trivia', min: 2 },
+  joes: { title: 'Who Knows the Joes?', min: 2 },
+  present: { title: 'One More Present', min: 2 },
+  whispers: { title: 'Christmas Whispers', min: 3 },
+  rescue: { title: 'Save Santa!', min: 2 },
+  clues: { title: 'Bible Clue Race', min: 2 },
 };
 
 const DICTIONARY = new Set([...readFileSync(new URL('./words5.txt', import.meta.url), 'utf8').trim().split('\n'), ...WORDLE_WORDS]);
@@ -57,10 +68,10 @@ export function mark(guess, answer) {
   return marks.join('');
 }
 
-const freshStats = () => ({ flinches: 0, fooled: 0, caught: 0, solves: 0, charades: 0, sketches: 0, trivia: 0, snowballs: 0, presents: 0, flicks: 0, fastest: 0 });
+const freshStats = () => ({ flinches: 0, fooled: 0, caught: 0, solves: 0, charades: 0, sketches: 0, trivia: 0, clueFirsts: 0, joes: 0, presentRisks: 0, snowballs: 0, presents: 0, flicks: 0, fastest: 0 });
 
 const COLORS = ['#C0392B', '#1F6F54', '#2C5AA0', '#D9822B', '#7A3E9D', '#0E8C9B', '#B83B7C', '#8A5A2B', '#4B5563', '#7C8B1E', '#C98F00', '#1F2A5A'];
-const MOTIFS = ['deer', 'tree', 'snowflake', 'gift', 'star', 'bell', 'mitten', 'gingerbread', 'heart', 'snowman'];
+const MOTIFS = ['husky', 'tree', 'snowflake', 'gift', 'star', 'bell', 'mitten', 'gingerbread', 'heart', 'snowman'];
 
 
 const isRight = (card) => card.options[card.pick] === card.item.a[0];
@@ -92,7 +103,8 @@ export class Party {
     this.charadeDeck = [];
     this.sketchDeck = [];
     this.sketchFirstDone = false;
-    this.triviaDeck = [];
+    this.bibleDecks = new Map();
+    this.joesDeck = [];
     this.gallery = new Map(); // art id to strokes, filled when a round's drawings go on show
   }
 
@@ -141,6 +153,7 @@ export class Party {
     this.watchCaptain();
     const s = this.scene;
     if (connected && s.type === 'trivia' && s.phase === 'play' && !s.runs.has(id)) s.runs.set(id, this.triviaRun(s.items)); // never too late to start
+    if (connected && s.type === 'rescue') this.rescueWaiting();
     if (!connected) this.checkWaiting();
     this.changed();
   }
@@ -164,8 +177,9 @@ export class Party {
     return { at: Date.now(), admin: this.admin, captainId: this.captainId, players };
   }
 
-  restore({ at, admin, captainId, players }) {
-    if (!(Date.now() - at < KEEP_MS) || !Array.isArray(players)) return; // last week's party is over
+  restore({ at, admin, captainId, players }, { persistent = false } = {}) {
+    // Legacy deployment handoffs expire. Explicit persistent storage keeps the party scores.
+    if ((!persistent && !(Date.now() - at < KEEP_MS)) || !Array.isArray(players)) return;
     for (const p of players.slice(0, MAX_PLAYERS)) {
       this.players.set(p.id, { ...p, token: p.token ?? randomUUID(), score: Number(p.score) || 0, connected: false, stats: { ...freshStats(), ...p.stats } });
     }
@@ -222,12 +236,16 @@ export class Party {
   }
 
   lobby() {
+    if (this.scene.type === 'whispers') this.whispersCleanup();
     this.go({ type: 'lobby' });
   }
 
   /** Buttons for the big screen and for the captain's phone. */
   controls() {
     const s = this.scene;
+    if (s.type === 'whispers') return this.whispersControls();
+    if (s.type === 'rescue') return this.rescueControls();
+    if (s.type === 'clues') return this.clueControls();
     const end = { do: 'end', label: 'End game', quiet: true };
     switch (`${s.type}/${s.phase ?? ''}`) {
       case 'intro/': return [{ do: 'begin', label: 'Start' }, { do: 'end', label: 'Back', quiet: true }];
@@ -251,6 +269,12 @@ export class Party {
       case 'charades/tally': return s.round < s.rounds ? [{ do: 'next', label: 'Next turn' }, end] : [{ do: 'end', label: 'See the scores' }];
       case 'trivia/play': return [{ do: 'next', label: 'Finish now', quiet: true }, end];
       case 'trivia/results': return [{ do: 'again', label: 'Ten more questions' }, { do: 'end', label: 'Pick another game', quiet: true }];
+      case 'present/choose': case 'present/countdown': case 'present/reveal': return [{ do: s.paused ? 'resume' : 'pause', label: s.paused ? 'Resume timer' : 'Pause timer' }, end];
+      case 'present/roundEnd': return [{ do: 'next', label: s.round < s.rounds ? 'Next round' : 'See the awards' }, end];
+      case 'present/results': return [{ do: 'again', label: 'Play again' }, { do: 'end', label: 'Pick another game', quiet: true }];
+      case 'joes/play': case 'joes/countdown': return [{ do: s.paused ? 'resume' : 'pause', label: s.paused ? 'Resume timer' : 'Pause timer' }, { do: 'skip', label: 'Skip question', quiet: true }, end];
+      case 'joes/reveal': return [{ do: 'next', label: s.round < s.rounds ? 'Next question' : 'See the winners' }, end];
+      case 'joes/results': return [{ do: 'again', label: 'Play again' }, { do: 'end', label: 'Pick another game', quiet: true }];
       case 'sketch/draw': return [{ do: 'next', label: 'Pencils down', quiet: true }, end];
       case 'sketch/vote': return [{ do: 'next', label: 'Close the vote' }, end];
       case 'sketch/result': return s.round < s.rounds ? [{ do: 'next', label: 'Next drawing' }, end] : [{ do: 'end', label: 'See the scores' }];
@@ -265,19 +289,31 @@ export class Party {
     const s = this.scene;
     if (msg.do === 'start' && s.type === 'lobby') {
       const game = GAMES[msg.game];
-      if (Object.hasOwn(GAMES, msg.game) && this.online().length >= game.min) this.go({ type: 'intro', game: msg.game });
+      if (typeof msg.game === 'string' && Object.hasOwn(GAMES, msg.game) && this.online().length >= game.min) {
+        this.go({ type: 'intro', game: msg.game, mode: MODES[msg.game]?.[0].id });
+      }
+      return;
+    }
+    if (msg.do === 'mode' && s.type === 'intro') {
+      if (findMode(s.game, msg.mode) && s.mode !== msg.mode) this.go({ ...s, mode: msg.mode });
       return;
     }
     if (msg.do === 'finale' && s.type === 'lobby') return this.go({ type: 'finale' });
     if (!this.controls().some((c) => c.do === msg.do)) return;
     if (msg.do === 'end') return this.lobby();
     if (msg.do === 'reset') return this.reset();
-    if (msg.do === 'begin') return this.begin(s.game);
-    if (msg.do === 'again') return this.begin(s.type);
+    if (msg.do === 'begin') return this.begin(s.game, s.mode);
+    if (msg.do === 'again') return this.begin(s.type, s.mode);
+    if (s.type === 'whispers') return this.whispersControl(msg);
+    if (s.type === 'rescue') return this.rescueControl(msg);
+    if (s.type === 'clues') return this.clueControl(msg);
+    if (msg.do === 'pause') return s.type === 'present' ? this.presentPause() : this.joesPause();
+    if (msg.do === 'resume') return s.type === 'present' ? this.presentResume() : this.joesResume();
+    if (msg.do === 'skip') return this.joesReveal(true);
     if (msg.do === 'next') return this.advance();
   }
 
-  begin(game) {
+  begin(game, mode) {
     if (this.online().length < GAMES[game].min) return this.lobby();
     if (game === 'race') this.startRace();
     if (game === 'snow') this.startSnow();
@@ -289,7 +325,15 @@ export class Party {
     if (game === 'wordle') this.wordleRound(1);
     if (game === 'charades') this.startCharades();
     if (game === 'sketch') this.sketchRound(1);
-    if (game === 'trivia') this.startTrivia();
+    if (game === 'trivia') this.startTrivia(mode);
+    if (game === 'clues') this.startClues(mode);
+    if (game === 'joes') this.startJoes();
+    if (game === 'present') this.startPresent();
+    if (game === 'whispers') {
+      if (this.scene.type === 'whispers') this.whispersCleanup();
+      this.startWhispers(mode);
+    }
+    if (game === 'rescue') this.startRescue();
   }
 
   advance() {
@@ -302,6 +346,8 @@ export class Party {
       case 'wordle/play': return this.wordleResult();
       case 'wordle/result': return this.online().length < GAMES.wordle.min ? this.lobby() : this.wordleRound(s.round + 1);
       case 'trivia/play': return this.triviaResults();
+      case 'joes/reveal': return this.joesRound(s.round + 1);
+      case 'present/roundEnd': return this.presentRound(s.round + 1);
       case 'sketch/draw': return this.sketchVote();
       case 'sketch/vote': return this.sketchResult();
       case 'sketch/result': return this.online().length < GAMES.sketch.min ? this.lobby() : this.sketchRound(s.round + 1);
@@ -333,13 +379,20 @@ export class Party {
     else if (s.type === 'sketch' && s.phase === 'draw' && done([...s.drawings.keys()], (id) => s.drawings.get(id).done)) this.sketchVote();
     else if (s.type === 'sketch' && s.phase === 'vote' && done(this.sketchVoters(), (id) => s.votes.has(id))) this.sketchResult();
     else if (s.type === 'trivia' && s.phase === 'play' && done([...s.runs.keys()], (id) => s.runs.get(id).at >= s.items.length)) this.triviaResults();
+    else if (s.type === 'joes') this.joesWaiting();
+    else if (s.type === 'present') this.presentWaiting();
+    else if (s.type === 'whispers') this.whispersWaiting();
+    else if (s.type === 'rescue') this.rescueWaiting();
+    else if (s.type === 'clues') this.clueWaiting();
   }
 
   /** Anything a player does on their phone. A returned object goes back to that phone only. */
   act(id, msg) {
     const player = this.players.get(id);
     const s = this.scene;
-    if (!player) return;
+    if (!player || typeof msg.t !== 'string') return;
+    if (s.type === 'whispers' && msg.t.startsWith('whisper')) return this.whispersAct(id, msg);
+    if (s.type === 'rescue' && msg.t.startsWith('rescue')) return this.rescueAct(id, msg);
     switch (msg.t) {
       case 'control':
         if (id === this.captainId) this.control(msg);
@@ -357,7 +410,11 @@ export class Party {
       case 'vote': return this.vote(id, msg.target);
       case 'ink': case 'undo': case 'redraw': case 'done': case 'mydrawing': return this.sketch(id, msg);
       case 'pick': return this.pickSketch(id, msg.art);
-      case 'choose': return this.choose(id, msg.option);
+      case 'cluePick': return this.cluePick(id, msg);
+      case 'choose': return this.choose(id, msg.option, msg.at, msg.sceneId);
+      case 'joesPick': return this.joesPick(id, msg);
+      case 'presentPick': return this.presentPick(id, msg);
+      case 'presentReact': return this.presentReact(id, msg);
       case 'onward': return this.onward(id, msg.at);
       case 'word': return this.guessWord(id, msg.word);
       case 'call': return this.callCharade(id, msg.got === true, msg.n);
@@ -578,16 +635,13 @@ export class Party {
     this.go({ ...s, phase: 'result', ranking });
   }
 
-  // ---- Christmas Bible Trivia ----
+  // ---- Bible Trivia ----
   // Everyone gets the same ten questions in their own order, and moves on when they like.
 
-  startTrivia() {
-    if (this.triviaDeck.length < TRIVIA_QUESTIONS) { // use up what is left before anything comes round again
-      this.triviaDeck = [...shuffle(TRIVIA.filter((t) => !this.triviaDeck.includes(t))), ...this.triviaDeck];
-    }
-    const items = this.triviaDeck.splice(-TRIVIA_QUESTIONS);
+  startTrivia(mode = 'christmas') {
+    const items = deal(this.bibleDecks, TRIVIA_BANKS[mode], TRIVIA_QUESTIONS);
     const runs = new Map(this.online().map((p) => [p.id, this.triviaRun(items)]));
-    this.go({ type: 'trivia', phase: 'play', items, runs });
+    this.go({ type: 'trivia', phase: 'play', mode, items, runs });
   }
 
   /** One player's way through the questions. A different order each, so nobody can shout the next answer. */
@@ -595,9 +649,10 @@ export class Party {
     return { at: 0, cards: shuffle(items).map((item) => ({ item, options: shuffle(item.a), pick: null })) };
   }
 
-  choose(id, option) {
+  choose(id, option, at, sceneId) {
     const s = this.scene;
     const run = s.type === 'trivia' && s.phase === 'play' && s.runs.get(id);
+    if ((sceneId != null && this.sceneId !== sceneId) || (at != null && run?.at !== at)) return;
     const card = run && run.cards[run.at];
     if (!card || card.pick !== null || !Number.isInteger(option) || !card.options[option]) return;
     card.pick = option;
@@ -796,12 +851,17 @@ export class Party {
   sceneView(viewer) {
     const s = this.scene;
     const base = { type: s.type, phase: s.phase, endsAt: s.endsAt, round: s.round, rounds: s.rounds };
-    if (s.type === 'intro') return { ...base, game: s.game };
+    if (s.type === 'intro') return { ...base, game: s.game, mode: s.mode };
+    if (s.type === 'whispers') return this.whispersView(viewer, base);
+    if (s.type === 'rescue') return this.rescueView(viewer, base);
+    if (s.type === 'clues') return this.clueView(viewer, base);
     if (s.type === 'snow') return this.snowView(viewer, base);
     if (s.type === 'slice') return this.sliceView(viewer, base);
     if (s.type === 'flick') return this.flickView(viewer, base);
     if (s.type === 'duel') return this.duelView(viewer, base);
     if (s.type === 'tug') return this.tugView(viewer, base);
+    if (s.type === 'joes') return this.joesView(viewer, base);
+    if (s.type === 'present') return this.presentView(viewer, base);
     if (s.type === 'finale') return { ...base, awards: this.awards() };
 
     if (s.type === 'race') {
@@ -844,7 +904,7 @@ export class Party {
       const runs = [...s.runs].filter(([id]) => this.players.has(id));
       const total = s.items.length;
       const mine = s.runs.get(viewer);
-      const view = { ...base, total, playing: !!mine };
+      const view = { ...base, mode: s.mode, total, playing: !!mine };
       const review = (run) => run.cards.filter((c) => c.pick !== null && !isRight(c)).map(({ item, options, pick }) => ({ q: item.q, said: options[pick], answer: item.a[0], ref: item.ref }));
       if (s.phase === 'results') return { ...view, ranking: s.ranking, toughest: s.toughest, missed: mine ? review(mine) : [] };
       Object.assign(view, { racing: runs.filter(([id]) => this.players.get(id).connected).length, finished: runs.filter(([id, r]) => r.at >= total && this.players.get(id).connected).length });
@@ -895,7 +955,10 @@ export class Party {
     };
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     const earned = [
+      ['First to guess', best('clueFirsts'), (n) => `Solved ${plural(n, 'Bible clue')} first`],
       ['Bible scholar', best('trivia'), (n) => `Got ${plural(n, 'question')} right`],
+      ['Knows the Joes Best', best('joes'), (n) => `Guessed ${plural(n, 'family answer')} right`],
+      ['Christmas Risk Taker', best('presentRisks'), (n) => `Opened ${plural(n, 'risky present')}`],
       ['Best liar', best('fooled'), (n) => `Got away with it ${plural(n, 'time')}`],
       ['Sharpest speller', best('solves'), (n) => `First to solve ${plural(n, 'word')}`],
       ['Best artist', best('sketches'), (n) => `Won ${plural(n, 'sketch')}`.replace('sketchs', 'sketches')],
@@ -913,4 +976,4 @@ export class Party {
   }
 }
 
-Object.assign(Party.prototype, snow, duel, tug, slice, flick);
+Object.assign(Party.prototype, snow, duel, tug, slice, flick, joes, present, whispers, rescue, clues);

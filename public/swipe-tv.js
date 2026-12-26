@@ -76,7 +76,7 @@ export const SliceResults = ({ view }) => html`<${Results} view=${view} icon="sl
 
 // ---- Snowball Flick ----
 
-const LOOK = { snowman: ['snowman', '#2C6E8F'], gingerbread: ['gingerbread', '#9C5A2B'], bell: ['bell', '#E0475A'], santa: ['santa', '#D8263C'], runner: ['runA', '#E8B23A'], runner2: ['runB', '#E8B23A'] };
+const LOOK = { snowman: ['snowman', '#2C6E8F'], gingerbread: ['gingerbread', '#9C5A2B'], bell: ['bell', '#E0475A'], santa: ['santa', '#D8263C'], runner: ['huskyA', '#E8B23A'], runner2: ['huskyB', '#E8B23A'] };
 const HILLS = [['#8FB6C9', '#5F8AA0'], ['#B0CEDB', '#7FA8BA'], ['#D3E5ED', '#9DBFCD']]; // far, middle, near
 
 function drawGallery(canvas, world) {

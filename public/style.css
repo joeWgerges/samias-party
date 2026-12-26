@@ -48,7 +48,7 @@ button:disabled { cursor: default; opacity: .55; }
 .host kbd { font: 600 .6em Body; background: #0002; border-radius: 5px; padding: .25em .6em; margin-left: .9em; vertical-align: middle; }
 .sound { position: fixed; right: 1.2em; top: 1.2em; background: var(--ink); color: var(--cream); padding: .5em 1em; border-radius: 99px; font-weight: 600; font-size: .9em; }
 .loading { display: grid; place-content: center; height: 100%; }
-.lobby { display: grid; grid-template: auto minmax(0, 1fr) auto / 21em minmax(0, 1fr); gap: 1.05em 1.6em; padding-block: 1.1em !important; }
+.lobby { display: grid; grid-template: auto minmax(0, 1fr) auto / 18.5em minmax(0, 1fr); gap: 1.05em 1.2em; padding: 1.1em 1.8em !important; }
 .lobby .join { grid-row: 2 / 4; }
 .host .lobby h1 { font-size: 2.05em; }
 .lobby header { grid-column: 1 / -1; }
@@ -66,6 +66,9 @@ button:disabled { cursor: default; opacity: .55; }
 .host .crown { font-size: .85em; padding: .5em 1em; }
 .guests ul { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: .55em 1.4em; font-size: 1.25em; }
 .guests ul.many { grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: .76em; gap: .4em .7em; }
+.guests:has(li:nth-child(21)) { padding-block: .9em; }
+.guests:has(li:nth-child(21)) h2 { margin-bottom: .4em; }
+.guests ul.many:has(li:nth-child(21)) { row-gap: .15em; }
 .guests .many li, .guests .many .person { gap: .3em; }
 .guests .many .knit { width: 1.4em; height: 1.4em; }
 .guests li { display: flex; align-items: center; gap: .5em; position: relative; }
@@ -78,11 +81,11 @@ button:disabled { cursor: default; opacity: .55; }
 .host .admin label { font-size: 1.1em; color: var(--ink); }
 .admin select { font: 600 1em Body, sans-serif; color: var(--ink); background: #fff; border: 2px solid #c9ae84; border-radius: 8px; padding: .25em .5em; max-width: 16em; }
 .admin select:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-.games { grid-column: 2; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .7em; }
+.games { grid-column: 2; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .5em; }
 .games .game { flex-direction: column; justify-content: center; text-align: center; padding: .6em .4em; gap: .35em; min-height: 5.6em; }
 .games .game .knit { width: 1.9em; height: 1.9em; }
-.games .game strong { font-size: .78em; }
-.games .game:last-child { grid-column: span 2; }
+.games .game strong { font-size: .69em; }
+.lobby .games > * { min-width: 0; }
 .games .game small { font-size: .78em; }
 .intro { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4em; padding-inline: 7em !important; }
 .intro .hero { height: 38vh; }
@@ -509,8 +512,27 @@ input::placeholder { color: #8c7672; }
 .calls button { min-height: 4em; font-size: 1.15em; }
 @media (prefers-reduced-motion: reduce) { .tiles i, .shake, .charade { animation: none !important; } .spin, .big-count { animation: none; } .santa { transition: none; } }
 
+/* Mode selection is synchronized on the TV and admin phone. */
+.host .intro.has-modes { grid-template-columns: 10em minmax(0, 1fr); gap: 2.4em; padding-inline: 5em !important; }
+.host .intro.has-modes .hero { width: 100%; height: auto; }
+.host .intro.has-modes h1 { font-size: 2.65em; }
+.host .intro.has-modes .steps { font-size: 1.12em; gap: .55em; }
+.mode-picker { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: .6em; }
+.host .mode-picker { margin-top: 1em; }
+.mode-picker button { display: grid; text-align: left; align-content: start; gap: .35em; background: var(--wool-deep); color: var(--cream); border: 2px dashed #ffffff4d; border-radius: 12px; padding: .8em; }
+.mode-picker button[aria-pressed=true] { background: var(--gold); color: var(--ink); border: 2px solid var(--cream); box-shadow: 0 3px #a87812; }
+.mode-picker button[aria-pressed=true] strong::before { content: '✓ '; font-family: Body,sans-serif; font-weight: 700; }
+.mode-picker strong { font-size: .92em; }
+.mode-picker span { font-size: .8em; line-height: 1.25; }
+.mode-waiting { text-align: center; color: var(--gold); font-weight: 700; }
+.phone .mode-picker { grid-auto-flow: row; }
+.phone .screen:has(.mode-picker) { gap: .8em; }
+.phone .screen:has(.mode-picker) .hero { height: 3em; }
+.phone .screen:has(.mode-picker) h1 { font-size: 1.8em; }
+.phone .mode-picker button { padding: .7em .85em; }
+.phone .mode-picker span { font-size: .9em; }
 
-/* ---------- multi-family rooms & home page ---------- */
+
 a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .room-label { font-size: .72em; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-soft); font-weight: 700; }
 .room-code { font-family: Display, Impact, sans-serif; font-size: 2.5em; letter-spacing: .14em; color: var(--wool); line-height: 1; margin: .08em 0 .25em; }
@@ -550,3 +572,11 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .mini-game .knit { width: 2.5em; height: 2.5em; object-fit: contain; flex: none; }
 .mini-game strong { display: block; font-size: 1.05em; margin-bottom: .15em; }
 .mini-game small { display: block; color: var(--ink-soft); font-size: .85em; line-height: 1.3; }
+
+/* Keep the room invitation compact beside all sixteen game tiles. */
+.host .lobby .room-code { font-size: 2.1em; margin: .05em 0 .1em; }
+.host .lobby .room-label { margin: 0; }
+
+.save-status { font: 600 .68em Body, sans-serif; color: var(--pine); margin-left: auto; margin-right: .9em; padding-top: .2em; white-space: nowrap; }
+.save-status.retrying { color: #8E1F2F; }
+.home-card .resume-party { font-size: 1em; min-height: 2.8em; }

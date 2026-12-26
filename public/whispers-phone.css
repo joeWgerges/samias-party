@@ -1,0 +1,83 @@
+/* Christmas Whispers on family phones. */
+.phone .screen.whisper-phone { gap: .85em; padding-block: calc(.9em + env(safe-area-inset-top)) 1em; }
+.whisper-phone header { display: flex; align-items: center; justify-content: space-between; gap: .65em; }
+.whisper-phone header .kicker { text-align: left; font-size: .85em; margin-bottom: .25em; }
+.phone .whisper-phone h1 { font-size: 1.55em; }
+.whisper-phone .timer { font-size: 1.15em; flex: none; }
+.whisper-phone .whisper-prompt { display: flex; align-items: center; gap: .6em; padding: .85em 1em; }
+.whisper-prompt > p { flex: 1; font-weight: 700; overflow-wrap: anywhere; }
+.whisper-read { flex: none; border-radius: 99px; background: var(--pine); color: var(--cream); width: 2.6em; height: 2.6em; font-size: 1.1em; }
+.whisper-phone .whisper-help { font-size: .8em; color: var(--cream-dim); }
+.whisper-phone form { display: grid; gap: .75em; }
+.whisper-phone textarea { width: 100%; min-height: 5em; font: 600 1.1em/1.4 Body, sans-serif; color: var(--ink); background: var(--cream); border: 2px solid #c9ae84; border-radius: 12px; padding: .8em; resize: vertical; }
+.whisper-suggestions { display: grid; gap: .55em; }
+.whisper-suggestions button { border-radius: 11px; background: #fff1; border: 1px solid #fff5; padding: .7em .85em; text-align: left; font-weight: 600; }
+.whisper-suggestions button[aria-pressed=true] { background: var(--cream); color: var(--ink); border-color: var(--gold); }
+.whisper-phone .whisper-easel { background: #FFFBF2; border: 3px solid #d5bf93; border-radius: 12px; overflow: hidden; box-shadow: 0 3px var(--wool-deep); }
+.whisper-easel canvas { width: 100%; display: block; aspect-ratio: 1; touch-action: none; user-select: none; -webkit-user-select: none; }
+.whisper-palette { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .45em; }
+.whisper-palette button { height: 2.15em; border-radius: 50%; background: var(--ink-color); border: 3px solid #fff7; box-shadow: 0 2px #0003; }
+.whisper-palette button[aria-pressed=true] { outline: 3px solid var(--gold); outline-offset: 1px; }
+.whisper-palette .whisper-eraser { color: var(--ink); font-size: 1em; }
+.whisper-tools { display: flex; gap: .5em; align-items: center; }
+.whisper-tools button { background: var(--wool-deep); border-radius: 9px; min-height: 2.5em; padding: .45em .65em; font-size: .9em; display: grid; place-items: center; flex: 1; }
+.whisper-tools .whisper-size { flex: none; width: 2.55em; }
+.whisper-tools .whisper-size[aria-pressed=true] { outline: 2px solid var(--gold); }
+.whisper-size i { border-radius: 50%; background: var(--cream); display: block; }
+.whisper-wait { text-align: center; align-items: center; justify-content: center; min-height: 60dvh; }
+.whisper-wait .knit { width: 5em; }
+.whisper-wait p { max-width: 24em; }
+.whisper-art { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border: 3px solid #d5bf93; border-radius: 12px; background: #FFFBF2; }
+.whisper-reactions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6em; }
+.whisper-reactions button { display: grid; gap: .2em; justify-items: center; background: var(--cream); color: var(--ink); font-size: .85em; font-weight: 700; border-radius: 11px; padding: .6em .2em; }
+.whisper-reactions button span { font-size: 2em; }
+.whisper-reveal-prompt { font-weight: 700; text-align: center; font-size: 1.15em; }
+.whisper-vote-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65em; }
+.whisper-vote-list button { background: var(--cream); color: var(--ink); padding: .5em; border: 3px solid transparent; border-radius: 12px; display: flex; flex-direction: column; gap: .4em; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
+.whisper-vote-list button[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--cream); }
+.whisper-vote-list .whisper-art { border: 0; border-radius: 7px; }
+.whisper-vote-list p { font-size: .88em; }
+.whisper-vote-tabs { display: flex; gap: .4em; overflow-x: auto; padding: .25em .1em; }
+.whisper-vote-tabs button { border-radius: 9px; background: var(--wool-deep); padding: .65em; white-space: nowrap; font-size: .85em; font-weight: 700; }
+.whisper-vote-tabs button[aria-pressed=true] { background: var(--gold); color: var(--ink); }
+.whisper-awards { display: grid; gap: .75em; }
+.whisper-awards li { display: grid; gap: .3em; overflow-wrap: anywhere; }
+.whisper-awards strong { color: var(--wool); font-size: 1.1em; }
+.phone .shell:has(.whisper-phone) .controls { position: relative; margin-top: auto; }
+.phone .shell:has(.whisper-phone) .controls small { display: none; }
+.whisper-little .whisper-palette button { height: 2.75em; }
+.whisper-little .whisper-tools button { min-height: 3em; }
+@media (max-height: 720px) {
+  .phone .screen.whisper-phone { gap: .65em; padding: .7em .8em 1em; }
+  .whisper-draw .whisper-easel { width: min(100%, 43dvh); margin-inline: auto; }
+  .whisper-phone .whisper-prompt { padding: .6em .75em; }
+  .whisper-palette button { height: 1.8em; }
+  .whisper-little .whisper-palette button { height: 2.35em; }
+  .phone .whisper-phone h1 { font-size: 1.35em; }
+}
+
+.whisper-phone .whispers-art { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 12px; border: 3px solid #d5bf93; background: #FFFBF2; }
+.whisper-phone .whispers-memory { display: grid; gap: .45em; text-align: center; }
+.whisper-phone .whispers-memory small { font-size: .85em; }
+.whisper-phone .whisper-private-read { display: grid; gap: .35em; }
+.whisper-phone .whisper-private-read .whisper-help { color: var(--ink-soft); max-width: 15em; }
+.whisper-vote-list button[aria-pressed=true]:disabled { opacity: 1; }
+
+@media (max-height: 650px) {
+  .phone .screen.whisper-phone { gap: .5em; }
+  .whisper-draw .whisper-easel { width: min(100%,36dvh); }
+  .whisper-phone .whisper-help { font-size: .74em; }
+  .whisper-draw .whisper-palette button { height: 1.65em; }
+  .whisper-draw .whisper-tools button { min-height: 2.3em; }
+  .whisper-draw.whisper-little .whisper-palette button { height: 2.15em; }
+  .whisper-draw.whisper-little .whisper-tools button { min-height: 2.8em; }
+  .whisper-guess > .whisper-art { width: min(100%,34dvh); margin-inline: auto; }
+  .whisper-guess > p { font-size: .9em; }
+  .whisper-guess textarea { min-height: 3.75em; }
+}
+
+.whisper-souvenir { display: grid; gap: .45em; text-align: center; }
+.whisper-souvenir > p { font-weight: 700; }
+.whisper-phone .whispers-memory small:empty { display: none; }
+.whisper-vote-tabs { position: sticky; top: 0; background: var(--wool); z-index: 1; }
+.whisper-phone .whisper-reveal-prompt, .whisper-prompt > p { overflow-wrap: anywhere; }

@@ -5,7 +5,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-COPY server.js game.js content.js duel.js flick.js slice.js snow.js tug.js util.js words5.txt ./
+COPY server.js game.js content.js duel.js flick.js slice.js snow.js tug.js util.js words5.txt \
+    joes.js who-knows-the-joes.js present.js whispers.js whispers-prompts.js rescue.js \
+    bible-games.js bible-family.js bible-fun.js bible-kids.js bible-clues.js score-store.js ./
 COPY public ./public
 
 ENV NODE_ENV=production

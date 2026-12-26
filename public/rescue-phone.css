@@ -1,0 +1,76 @@
+.phone .rescue-phone { gap: .85em; padding-top: calc(.9em + env(safe-area-inset-top)); }
+.rescue-phone > header { display: flex; align-items: center; gap: .75em; justify-content: space-between; }
+.rescue-phone header .kicker { text-align: left; font-size: .8em; }
+.phone .rescue-phone h1 { font-size: 1.45em; margin-top: .2em; }
+.rescue-phone .timer { font-size: 1.25em; }
+.rescue-meter { display: flex; justify-content: space-between; font-weight: 700; font-size: .85em; color: var(--gold); }
+.rescue-team { text-align: center; font-size: .85em; }
+.rescue-call { text-align: center; padding: 1em 1.1em; }
+.rescue-call-label { text-transform: uppercase; letter-spacing: .08em; font-size: .7em; font-weight: 700; color: var(--ink-soft); }
+.rescue-call h2 { font-size: 1.7em; margin: .35em 0 .15em; overflow-wrap: anywhere; }
+.rescue-command { font-size: 1.15em; line-height: 1.35; }
+.rescue-command b { color: var(--wool); white-space: nowrap; }
+.rescue-task-time { font-size: .75em; color: var(--ink-soft); margin-top: .5em; }
+.rescue-panel > h2 { font: 700 1em Body,sans-serif; text-align: center; }
+.rescue-panel > p { text-align: center; font-size: .8em; margin: .3em 0 .8em; }
+.rescue-control { margin-top: .65em; border: 2px solid #ffffff40; border-radius: 12px; background: #164F43; box-shadow: 0 4px #40151E; overflow: hidden; }
+.rescue-button { background: #2B557E; }
+.rescue-main-control { display: flex; align-items: center; gap: .7em; width: 100%; text-align: left; min-height: 4.3em; padding: .7em .8em; }
+.rescue-control-icon { font-size: 1.8em; }
+.rescue-main-control strong { display: block; font: 700 1em Body,sans-serif; }
+.rescue-main-control small { display: block; margin-top: .2em; font-size: .85em; }
+.rescue-main-control > b { margin-left: auto; font-size: 1.45em; color: #F3CD73; }
+.rescue-toggle:has([aria-pressed=true]) { background: #28775B; }
+.rescue-dial { background: #674436; padding: .7em; }
+.rescue-dial > label { font: 700 1em Body,sans-serif; display: block; margin-bottom: .65em; }
+.rescue-dial-options { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .4em; }
+.rescue-dial-options button { background: #ffffff20; border-radius: 7px; min-height: 2.9em; font-weight: 700; font-size: .9em; }
+.rescue-dial-options [aria-pressed=true] { background: #F3CD73; color: #342420; outline: 2px solid #fff5; }
+.rescue-pause { background: #F3CD73; color: #342420; border-radius: 8px; font-weight: 700; text-align: center; padding: .65em; }
+.rescue-finale { text-align: center; align-items: center; justify-content: center; }
+.rescue-emoji { font-size: 5em; }
+.rescue-finale .patch { width: 100%; }
+.rescue-finale .patch strong { display: block; font-size: 1.5em; margin-bottom: .4em; }
+@media(max-height:700px) { .phone .rescue-phone { gap: .65em; } .rescue-call { padding: .75em; } .rescue-call h2 { font-size: 1.4em; } .rescue-main-control { min-height: 3.5em; padding-block: .55em; } .rescue-control { margin-top: .5em; } }
+.rescue-dial input[type=range] { appearance: auto; width: 100%; height: 1.8em; padding: 0; margin: 0 0 .5em; accent-color: #F3CD73; background: transparent; border: 0; }
+
+/* Keep calls visible beside the controls even on a short phone. */
+.phone .rescue-active { gap: .65em; padding-bottom: calc(.8em + env(safe-area-inset-bottom)); }
+.rescue-active .rescue-call { padding: .85em; }
+.rescue-active .rescue-call h2 { margin-top: .23em; }
+.rescue-active .rescue-command { text-wrap: balance; font-size: 1.05em; }
+.rescue-active .rescue-command strong { font-family: Body,sans-serif; font-weight: 700; }
+.rescue-active .rescue-panel { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65em; }
+.rescue-panel > h2, .rescue-panel > p, .rescue-dial { grid-column: 1 / -1; }
+.rescue-panel > p { margin: -.5em 0 0; }
+.rescue-active .rescue-control { margin: 0; }
+.rescue-active .rescue-main-control { display: grid; grid-template-columns: 1fr auto; width: 100%; height: 100%; padding: .65em; gap: .3em; }
+.rescue-main-control > span:nth-child(2) { grid-column: span 2; }
+.rescue-main-control > b { grid-row: 1; grid-column: 2; }
+.rescue-main-control .rescue-control-icon { font-size: 1.4em; }
+.rescue-active .rescue-dial-options button { min-height: 2.8em; }
+.phone .shell:has(.rescue-active) .controls small { display: none; }
+.phone .shell:has(.rescue-active) .controls { padding: .5em .75em calc(.65em + env(safe-area-inset-bottom)); }
+@media (max-height:780px) {
+  .phone .screen.rescue-active { padding: calc(.65em + env(safe-area-inset-top)) .85em .75em; gap: .48em; }
+  .rescue-active .rescue-panel { gap: .45em; }
+  .rescue-active .rescue-panel > p { display: none; }
+  .rescue-active .rescue-main-control { padding: .5em; gap: .2em; }
+  .rescue-main-control strong { font-size: .94em; }
+  .rescue-active .rescue-dial { padding: .58em; }
+  .rescue-active .rescue-dial label { margin-bottom: .2em; }
+  .rescue-active .rescue-dial input { margin-bottom: .2em; }
+}
+@media (max-height:690px) {
+  .phone .screen.rescue-active { gap: .38em; font-size: 15px; padding-block: calc(.5em + env(safe-area-inset-top)) .45em; }
+  .phone .rescue-active h1 { font-size: 1.25em; margin-top: .05em; }
+  .rescue-active .rescue-call { padding: .78em; }
+  .rescue-active .rescue-call h2 { font-size: 1.2em; margin: .1em auto; }
+  .rescue-active .rescue-main-control { grid-template-columns: auto minmax(0,1fr); min-height: 4.1em; gap: .42em; }
+  .rescue-active .rescue-main-control > b { display: none; }
+  .rescue-main-control > span:nth-child(2) { grid-column: 2; }
+  .rescue-active .rescue-panel > h2 { font-size: .9em; overflow-wrap: anywhere; }
+  .rescue-active .rescue-task-time { margin-top: .2em; }
+  .rescue-active .rescue-pause { padding: .35em; }
+  .phone .shell:has(.rescue-active) .controls button { font-size: .88em; }
+}

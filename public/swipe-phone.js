@@ -104,7 +104,7 @@ export function SliceResults({ view }) {
 
 const RELOAD_MS = 350;
 const WINDOW_MS = 80; // the speed of a flick is the speed of its last moments
-const NAMES = { snowman: 'Snowman', gingerbread: 'Gingerbread', bell: 'Bell', runner: 'Golden reindeer' };
+const NAMES = { snowman: 'Snowman', gingerbread: 'Gingerbread', bell: 'Bell', runner: 'Golden husky' };
 const MARKS = [['snowman', '#2C6E8F', 0], ['gingerbread', '#9C5A2B', 1], ['bell', '#D8263C', 2]];
 
 /** How fast the finger was going when it left the glass, or null if it had stopped. up is positive. */

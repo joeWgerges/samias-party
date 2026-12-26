@@ -1,5 +1,6 @@
 import { html, useState, useEffect } from '/vendor/preact.js';
 import { knit } from '/knit.js';
+import { MODES, findMode } from '/modes.js';
 
 export const BRAND_TITLE = "Samia's Party";
 export const BRAND_SLOGAN = 'Merry Christmas for all of you from Queena - Gracie - Valia - Joe';
@@ -30,9 +31,47 @@ export function roomFromLocation() {
   return q ? normalizeRoom(q) : '';
 }
 
+// A TV can resume its own room after its tab closes. The private key stays in
+// this browser's storage and is sent only in the authenticated socket message.
+const LAST_HOST_KEY = 'samia-last-host';
+const HOST_RESUME_MS = 24 * 60 * 60_000;
+export function savedHost(code) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_HOST_KEY));
+    if (!saved || !/^[A-Z]{4}$/.test(saved.code) || typeof saved.key !== 'string' || !saved.key || !Number.isFinite(saved.at) || saved.at > Date.now() + 60_000 || Date.now() - saved.at >= HOST_RESUME_MS) return null;
+    return !code || saved.code === code ? saved : null;
+  } catch { return null; }
+}
+export function rememberHost(code, key) {
+  try { localStorage.setItem(LAST_HOST_KEY, JSON.stringify({ code, key, at: Date.now() })); } catch { /* private window */ }
+}
+export function forgetHost(code) {
+  try { if (savedHost(code)) localStorage.removeItem(LAST_HOST_KEY); } catch { /* private window */ }
+}
+
 export const RULES = {
+  clues: {
+    title: 'Bible Clue Race', icon: 'clues', blurb: 'Guess a person or place from three Bible clues.',
+    steps: ['Six mysteries. A new hint appears every 8 seconds.', 'Tap one answer per mystery. A wrong guess earns zero, so wait for another hint if you need it.', 'First correct gets 300 points, then 200, 150 and 100. Add 50 on hint one or 25 on hint two.'],
+  },
+  whispers: {
+    title: 'Christmas Whispers', icon: 'whisper', blurb: 'Pass secret sentences and drawings. Watch the stories change.',
+    steps: ['Write a short sentence or pick one of three ideas. Keep it secret!', 'Draw what you read or guess what you see. No writing on drawings.', 'Watch every story unfold on TV, then vote for your favorites.'],
+  },
+  rescue: {
+    title: 'Save Santa!', icon: 'santa', blurb: 'Call out repairs. Only a teammate has the right controls.',
+    steps: ['Read the name and repair on your phone out loud. Someone else has the controls!', 'When you hear your name, tap the matching control or set the slider. Beat the timer!', 'Meet the repair goals and keep the sleigh flying through three missions.'],
+  },
+  present: {
+    title: 'One More Present', icon: 'gift', blurb: 'Keep your points or risk them on a shared present.',
+    steps: ['Start each of three rounds with 100 points. Four gifts add points or double them. One hides coal.', 'Pick Keep or Risk in secret. If time runs out after 10 seconds, you keep your points.', 'Everyone who risks opens the same gift. Coal takes only unbanked points. Once safe, send reactions to the TV!'],
+  },
+  joes: {
+    title: 'Who Knows the Joes?', icon: 'heart', blurb: 'How well can you guess each other’s answers?',
+    steps: ['Each person gets two turns in the spotlight. Pick your answer in secret.', 'Everyone else has 20 seconds to guess. Each match earns 100 points.', 'If everyone guesses right, the person in the spotlight gets 50 bonus points.'],
+  },
   race: {
-    title: "Kimo's Race", icon: 'deer', blurb: 'Tap your hooves. Freeze when Santa looks.',
+    title: "Kimo's Race", icon: 'husky', blurb: 'Tap your paws. Freeze when Santa looks.',
     steps: ['Tap left, right, left, right with both thumbs.', 'When Santa looks up, freeze. Tap and you slide back.', 'First across the line takes 500 points.'],
   },
   snow: {
@@ -45,7 +84,7 @@ export const RULES = {
   },
   flick: {
     title: 'Snowball Flick', icon: 'flicked', blurb: 'Flick snowballs from your phone to the TV.',
-    steps: ['Find yourself at the bottom of the TV, then flick your snowball toward a target.', 'A harder flick goes farther. The far hills pay more, and the golden reindeer pays 5.', 'First ball to land gets it. Hitting Santa costs you 3.'],
+    steps: ['Find yourself at the bottom of the TV, then flick your snowball toward a target.', 'A harder flick goes farther. The far hills pay more, and the golden husky pays 5.', 'First ball to land gets it. Hitting Santa costs you 3.'],
   },
   duel: {
     title: 'Quick Draw', icon: 'bolt', blurb: 'One on one. Tap when Santa appears.',
@@ -64,8 +103,8 @@ export const RULES = {
     steps: ['Everyone gets the same five-letter word. It has something to do with Christmas.', 'Green is the right spot. Gold is the wrong spot. Dark is not in the word.', 'First to solve it takes 500 points. No clock, so everyone else can keep going for fewer.'],
   },
   trivia: {
-    title: 'Christmas Bible Trivia', icon: 'bible', blurb: 'How well do you know the real story?',
-    steps: ['Ten questions on your own phone, at your own pace. Nobody has to wait for anyone.', 'Everyone gets the same questions in a different order. Each right answer is 100 points.', 'Careful. Some things everyone "knows" are not actually in there.'],
+    title: 'Bible Trivia', icon: 'bible', blurb: 'Choose Christmas, Family, Funny Bible Facts or Kids.',
+    steps: ['Answer ten questions on your phone at your own pace.', 'Everyone gets the same questions in a different order. Each correct answer earns 100 points.', 'You’ll see the answer and Bible reference after every pick.'],
   },
   sketch: {
     title: 'Sketch-Off', icon: 'pencil', blurb: 'Same prompt, everyone draws. Vote for the best.',
@@ -79,39 +118,99 @@ export const RULES = {
 
 /** A socket that keeps coming back, because phones lock and Wi-Fi drops. */
 export function connect(path, { onOpen, onMessage, onDenied, onNotFound, onStatus = () => {} }) {
+  const SYNC_MS = 3 * 60_000;
+  const SYNC_WAIT_MS = 30_000;
   let ws;
   let retry = 0;
   let stopped = false;
   let timer;
+  let syncTimer;
+  let syncDeadline;
+  let joined = false;
+  let lastSync = -Infinity;
   let held = null; // a Join tapped before the connection was ready
+  const clearSync = () => {
+    clearTimeout(syncTimer);
+    clearTimeout(syncDeadline);
+    syncDeadline = null;
+  };
+  const sync = () => {
+    if (stopped || !joined || ws.readyState !== 1 || syncDeadline !== null) return;
+    const socket = ws;
+    lastSync = Date.now();
+    socket.send(JSON.stringify({ t: 'sync' }));
+    // A socket can appear open after Wi-Fi has disappeared. Reconnect if the
+    // server cannot answer, so a returning phone gets a fresh view and clock.
+    syncDeadline = setTimeout(() => {
+      syncDeadline = null;
+      if (socket === ws && !stopped) socket.close();
+    }, SYNC_WAIT_MS);
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(sync, SYNC_MS);
+  };
   const open = () => {
     clearTimeout(timer);
-    ws = new WebSocket(`${wsBase()}${path}`);
-    ws.onopen = () => {
+    clearSync();
+    joined = false;
+    lastSync = -Infinity;
+    const socket = ws = new WebSocket(`${wsBase()}${path}`);
+    socket.onopen = () => {
+      if (socket !== ws || stopped) return;
       retry = 0;
       onStatus(true);
       onOpen?.();
-      if (held) ws.send(JSON.stringify(held));
+      if (held) socket.send(JSON.stringify(held));
       held = null;
     };
-    ws.onmessage = (e) => onMessage(JSON.parse(e.data));
-    ws.onclose = (e) => {
-      if (e.code === 4003) { stopped = true; return onDenied?.(); }
-      if (e.code === 4004) { stopped = true; return onNotFound?.(); }
+    socket.onmessage = (e) => {
+      if (socket !== ws || stopped) return;
+      const msg = JSON.parse(e.data);
+      if (msg.t === 'sync') {
+        if (joined && Number.isFinite(msg.now)) {
+          clearTimeout(syncDeadline);
+          syncDeadline = null;
+          syncClock(msg.now);
+        }
+        return;
+      }
+      // Only a signed-in TV or player receives a view. An unused join page
+      // therefore does not keep an empty party awake.
+      if (msg.t === 'view' && !joined) { joined = true; sync(); }
+      if (msg.t === 'bye' || msg.t === 'replaced' || msg.t === 'denied') { joined = false; clearSync(); }
+      onMessage(msg);
+    };
+    socket.onclose = (e) => {
+      if (socket !== ws) return;
+      joined = false;
+      clearSync();
+      if (e.code === 4003) { stop(); return onDenied?.(); }
+      if (e.code === 4004) { stop(); return onNotFound?.(); }
       onStatus(false);
       if (!stopped) timer = setTimeout(open, Math.min(4000, 300 * 2 ** retry++));
     };
   };
-  open();
-  document.addEventListener('visibilitychange', () => {
+  const onVisible = () => {
     if (!document.hidden && !stopped && ws.readyState > 1) { retry = 0; open(); }
-  });
+    else if (!document.hidden && Date.now() - lastSync >= SYNC_MS) sync();
+  };
+  const stop = () => {
+    stopped = true;
+    joined = false;
+    held = null;
+    clearTimeout(timer);
+    clearSync();
+    document.removeEventListener('visibilitychange', onVisible);
+    ws.close();
+  };
+  open();
+  document.addEventListener('visibilitychange', onVisible);
   return {
     send: (msg) => {
+      if (stopped) return;
       if (ws.readyState === 1) ws.send(JSON.stringify(msg));
       else if (msg.t === 'join') held = msg; // anything else could land in the wrong round if it arrived late
     },
-    stop: () => { stopped = true; ws.close(); },
+    stop,
   };
 }
 
@@ -125,6 +224,7 @@ export const syncClock = (time) => {
 };
 export const serverNow = () => Date.now() + offset;
 export const secondsLeft = (endsAt) => Math.max(0, Math.ceil((endsAt - offset - Date.now()) / 1000));
+
 
 export function useSeconds(endsAt) {
   const [, tick] = useState(0);
@@ -143,6 +243,18 @@ export const Timer = ({ endsAt }) => {
 export const Knit = ({ name, color, cls = '' }) => html`<img class=${`knit ${cls}`} src=${knit(name, color)} alt="" draggable="false" />`;
 export const Person = ({ p, cls = '', children }) => p && html`<span class=${`person ${cls}`}><${Knit} name=${p.motif} color=${p.color} /><span class="pname">${p.name}</span>${children}</span>`;
 export const Steps = ({ game }) => html`<ol class="steps">${RULES[game].steps.map((s) => html`<li>${s}</li>`)}</ol>`;
+export function ModePicker({ view, send }) {
+  const { game, mode } = view.scene;
+  if (!MODES[game]) return null;
+  if (!view.controls.length) return html`<p class="mode-waiting">${findMode(game, mode)?.title} · Waiting for the host</p>`;
+  return html`<div class="mode-picker" role="group" aria-label="Game mode">
+    ${MODES[game].map(({ id, title, description }) => html`<button key=${id} type="button" aria-label=${title} aria-pressed=${mode === id}
+      onClick=${() => send({ t: 'control', do: 'mode', mode: id, sceneId: view.sceneId })}>
+      <strong>${title}</strong><span>${description}</span>
+    </button>`)}
+  </div>`;
+}
+
 export const byId = (view) => { const m = new Map(view.players.map((p) => [p.id, p])); return (id) => m.get(id) ?? { id, name: 'Someone who left', color: '#4B5563', motif: 'star' }; };
 export const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
@@ -159,6 +271,7 @@ export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds 
 export const ordinal = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 
 export const Art = ({ art, room, cls = '' }) => html`<img class=${`art ${cls}`} src=${apiUrl(room ? `/art/${room}/${art}.svg` : `/art/${art}.svg`)} alt="" draggable="false" />`;
+
 
 let version;
 /** Reload the page when the game has been updated while it was open. */

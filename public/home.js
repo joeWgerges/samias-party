@@ -1,6 +1,6 @@
-import { html, render, useState } from '/vendor/preact.js';
+import { html, render, useState, useEffect } from '/vendor/preact.js';
 import { dressPage } from '/knit.js';
-import { BRAND_TITLE, BRAND_SLOGAN, RULES, Knit, apiUrl, normalizeRoom } from '/shared.js';
+import { BRAND_TITLE, BRAND_SLOGAN, RULES, Knit, apiUrl, normalizeRoom, savedHost, forgetHost } from '/shared.js';
 
 dressPage();
 
@@ -11,6 +11,27 @@ function Home() {
   const [joining, setJoining] = useState(false);
   const [hosting, setHosting] = useState(false);
   const [error, setError] = useState('');
+  const [resume, setResume] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    const previous = savedHost();
+    if (previous) fetch(apiUrl(`/api/rooms/${previous.code}`))
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!active) return;
+        if (res.ok && data.exists) setResume(previous);
+        else if (res.status === 404) forgetHost(previous.code);
+      }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  function resumeParty() {
+    const previous = savedHost(resume?.code);
+    if (!previous) { setResume(null); return; }
+    try { sessionStorage.setItem(`samia-host:${previous.code}`, previous.key); } catch { /* host can read the local fallback */ }
+    location.href = `/host/${previous.code}`;
+  }
 
   async function hostParty() {
     if (hosting) return;
@@ -52,7 +73,7 @@ function Home() {
         <div class="home-icons" aria-hidden="true">
           <${Knit} name="tree" color="#F7ECD6" />
           <${Knit} name="star" color="#E8B23A" />
-          <${Knit} name="deer" color="#F7ECD6" />
+          <${Knit} name="husky" color="#F7ECD6" />
         </div>
         <h1>${BRAND_TITLE}</h1>
         <p class="slogan">${BRAND_SLOGAN}</p>
@@ -71,6 +92,7 @@ function Home() {
           <button class="primary" disabled=${hosting} onClick=${hostParty}>
             ${hosting ? 'Setting up your room…' : 'Start Big Screen'}
           </button>
+          ${resume && html`<button class="secondary resume-party" onClick=${resumeParty}>Resume Party ${resume.code}</button>`}
         </div>
 
         <form class="patch home-card" onSubmit=${joinParty}>
@@ -103,7 +125,7 @@ function Home() {
       ${error && html`<p class="home-error" role="alert">${error}</p>`}
 
       <section class="home-games">
-        <h2>11 Christmas Party Games Inside</h2>
+        <h2>${GAME_LIST.length} Christmas Party Games Inside</h2>
         <ul class="home-game-grid">
           ${GAME_LIST.map(([id, g]) => html`<li key=${id} class="patch mini-game">
             <${Knit} name=${g.icon} color="#8E1F2F" />

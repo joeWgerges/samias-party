@@ -2,8 +2,13 @@ import { html, render, useState, useEffect, useRef } from '/vendor/preact.js';
 import { dressPage } from '/knit.js';
 import * as arena from '/arena-phone.js';
 import * as swipe from '/swipe-phone.js';
+import { PresentPhone } from '/present-phone.js';
+import { WhispersPhone } from '/whispers-phone.js';
+import { RescuePhone } from '/rescue-phone.js';
+import { CluePhone, ReadQuestion } from '/bible.js';
+import { JoesPhone } from '/joes.js';
 import { INKS, INK_NAMES, SIZES, SHEET, PAPER, inkStroke } from '/ink.js';
-import { BRAND_TITLE, BRAND_SLOGAN, apiUrl, roomFromLocation, normalizeRoom, connect, syncClock, useSeconds, Timer, Knit, Person, Steps, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
+import { BRAND_TITLE, BRAND_SLOGAN, apiUrl, roomFromLocation, normalizeRoom, connect, syncClock, useSeconds, Timer, Knit, Person, Steps, ModePicker, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
 
 dressPage();
 const tokenKey = (code) => `samia-token:${code}`;
@@ -87,7 +92,8 @@ function Lobby({ view }) {
 }
 
 const Intro = ({ view }) => html`<main class="screen"><div class="badge"><${Knit} name=${RULES[view.scene.game].icon} color="#F7ECD6" cls="hero" /><h1>${RULES[view.scene.game].title}</h1></div>
-  <section class="patch"><${Steps} game=${view.scene.game} /></section></main>`;
+  <section class="patch"><${Steps} game=${view.scene.game} /></section>
+    <${ModePicker} view=${view} send=${(msg) => net.send(msg)} /></main>`;
 
 function Hooves({ view }) {
   const s = view.scene;
@@ -262,8 +268,9 @@ function Trivia({ view }) {
   const m = s.mine;
   if (m.done) return html`<main class="screen"><div class="badge"><h1>${m.right} of ${s.total}</h1><p>${s.racing - s.finished > 0 ? `You are finished. ${s.racing - s.finished} still going.` : 'Everyone is finished.'}</p></div><${Missed} missed=${m.missed} /></main>`;
   const answered = m.pick !== null;
-  return html`<main class="screen trivia-card" key=${m.at}><p class="kicker">Question ${m.at + 1} of ${s.total}. ${m.right} right</p><h1 class="question">${m.question}</h1>
-    <div class="choices">${m.options.map((option, i) => html`<button key=${i} disabled=${answered} class=${!answered ? '' : i === m.answer ? 'right' : i === m.pick ? 'wrong' : 'other'} onClick=${() => { buzz(10); net.send({ t: 'choose', option: i }); }}><b>${'ABCD'[i]}</b>${option}</button>`)}</div>
+  return html`<main class=${`screen trivia-card ${s.mode}`} key=${m.at}><p class="kicker">Question ${m.at + 1} of ${s.total}. ${m.right} right</p><h1 class="question">${m.question}</h1>
+    ${s.mode === 'kids' && html`<${ReadQuestion} card=${m} />`}
+    <div class="choices">${m.options.map((option, i) => html`<button key=${i} disabled=${answered} class=${!answered ? '' : i === m.answer ? 'right' : i === m.pick ? 'wrong' : 'other'} onClick=${() => { buzz(10); net.send({ t: 'choose', option: i, at: m.at, sceneId: view.sceneId }); }}><b>${'ABCD'[i]}</b>${option}</button>`)}</div>
     ${answered && html`<div class="verdict" role="status"><h2>${m.pick === m.answer ? 'Correct' : `Not quite. It was ${m.options[m.answer]}`}</h2><p><b>${m.ref}</b>${m.note ? ` ${m.note}` : ''}</p>
       <button class="primary" onClick=${() => net.send({ t: 'onward', at: m.at })}>${m.at + 1 < s.total ? 'Next question' : 'See how I did'}</button></div>`}</main>`;
 }
@@ -348,7 +355,7 @@ function Sketchpad({ view }) {
     <div class="easel"><canvas ref=${canvas} width=${SHEET} height=${SHEET} class=${s.done ? 'done' : ''} aria-label="Drawing pad" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onContextMenu=${(e) => e.preventDefault()}></canvas></div>
     ${s.done
       ? html`<div class="stack"><p class="kicker">${s.finished.length} of ${s.artists.length} finished</p><button class="secondary" onClick=${() => net.send({ t: 'done', done: false })}>Keep drawing</button></div>`
-      : html`<div class="inks">${INKS.map((ink, c) => html`<button key=${c} class=${`${tool.c === c ? 'on' : ''} ${ink === PAPER ? 'eraser' : ''}`} style=${`--ink:${ink}`} aria-label=${INK_NAMES[c]} aria-pressed=${tool.c === c} onClick=${() => setTool({ ...tool, c })}></button>`)}</div>
+      : html`<div class="inks">${INKS.map((ink, c) => (c < 8 || ink === PAPER) && html`<button key=${c} class=${`${tool.c === c ? 'on' : ''} ${ink === PAPER ? 'eraser' : ''}`} style=${`--ink:${ink}`} aria-label=${INK_NAMES[c]} aria-pressed=${tool.c === c} onClick=${() => setTool({ ...tool, c })}></button>`)}</div>
         <div class="tools">${SIZES.map((size, w) => html`<button key=${w} class=${`size ${tool.w === w ? 'on' : ''}`} aria-label=${['Thin', 'Medium', 'Thick'][w]} aria-pressed=${tool.w === w} onClick=${() => setTool({ ...tool, w })}><i style=${`--size:${6 + w * 8}px`}></i></button>`)}
           <button class="quiet" disabled=${empty && !pad.cleared} onClick=${undo}>Undo</button><button class="quiet" disabled=${empty} onClick=${clear}>Clear</button>
           <button class="primary" disabled=${empty} onClick=${() => { flush(); net.send({ t: 'done', done: true }); }}>Done</button></div>`}
@@ -407,7 +414,7 @@ function RaceResults({ view }) {
   const i = view.scene.ranking.findIndex((r) => r.id === view.me.id);
   const mine = view.scene.ranking[i];
   if (!mine) return html`<${SitOut} />`;
-  return html`<main class="screen centre"><${Knit} name="runA" color="#F7ECD6" cls="hero" /><h1>${ordinal(i + 1)} place</h1>
+  return html`<main class="screen centre"><${Knit} name="huskyA" color="#F7ECD6" cls="hero" /><h1>${ordinal(i + 1)} place</h1>
     <p>${mine.seconds ? `${mine.seconds.toFixed(1)} seconds` : 'You did not quite get there'}${mine.flinches ? `, caught ${mine.flinches} time${mine.flinches === 1 ? '' : 's'}` : ''}</p><${Gain} points=${mine.points} /></main>`;
 }
 
@@ -426,6 +433,11 @@ function Screen({ view }) {
   if (type === 'impostor') return html`<${Impostor} view=${view} />`;
   const done = phase === 'results';
   const send = (msg) => net.send(msg);
+  if (type === 'whispers') return html`<${WhispersPhone} view=${view} send=${send} />`;
+  if (type === 'clues') return html`<${CluePhone} view=${view} send=${send} />`;
+  if (type === 'rescue') return html`<${RescuePhone} view=${view} send=${send} />`;
+  if (type === 'present') return html`<${PresentPhone} view=${view} send=${send} />`;
+  if (type === 'joes') return html`<${JoesPhone} view=${view} send=${send} />`;
   if (type === 'snow') return done ? html`<${arena.SnowResults} view=${view} />` : playing ? html`<${arena.SnowPad} view=${view} send=${send} key=${view.scene.round} />` : html`<${SitOut} />`;
   if (type === 'slice') return done ? html`<${swipe.SliceResults} view=${view} />` : playing ? html`<${swipe.Slice} view=${view} send=${send} />` : html`<${SitOut} />`;
   if (type === 'flick') return done ? html`<${swipe.FlickResults} view=${view} />` : playing ? html`<${swipe.Flick} view=${view} send=${send} />` : html`<${SitOut} />`;
@@ -449,7 +461,7 @@ function App() {
 
   function connectRoom(code, pendingName = null) {
     net?.stop();
-    const saved = store.get(code);
+    let saved = store.get(code);
     net = connect(`/ws?room=${encodeURIComponent(code)}`, {
       onStatus: setOnline,
       onNotFound: () => { store.set(code, null); setView(null); setMode('notfound'); },
@@ -462,7 +474,7 @@ function App() {
         }
       },
       onMessage: (msg) => {
-        if (msg.t === 'welcome') { store.set(code, msg.token); setError(''); setMode('play'); onRejoin(); }
+        if (msg.t === 'welcome') { saved = msg.token; store.set(code, msg.token); setError(''); setMode('play'); onRejoin(); window.dispatchEvent(new Event('party-rejoined')); }
         if (msg.t === 'drawing') onDrawing(msg.strokes);
         if (msg.t === 'view') { keepFresh(msg.view.version); syncClock(msg.view.now); setView(msg.view); }
         if (msg.t === 'race') onProgress(msg.progress);
@@ -471,7 +483,7 @@ function App() {
         if (msg.t === 'cut' || msg.t === 'landed') arena.live.tell(msg);
         if (msg.t === 'notice') onNotice(msg.message);
         if (msg.t === 'error') setError(msg.message);
-        if (msg.t === 'bye') { store.set(code, null); setView(null); setMode('join'); }
+        if (msg.t === 'bye') { saved = null; store.set(code, null); setView(null); setMode('join'); }
         if (msg.t === 'replaced') { net.stop(); setMode('replaced'); }
       },
     });

@@ -421,10 +421,10 @@ test('sketch: custom prompts come first in order across the four rounds', () => 
     if (r < 4) press('next');
   }
   assert.deepEqual(seen, [
-    'A flying shibshib (slipper) with wings',
-    'Mama chasing you with Kahk el 3eed',
-    'Waseem is trying to be romantic',
-    'Santa riding a camel instead of a sleigh',
+    'A giraffe trying to hide behind a tiny tree',
+    'A banana slipping on a banana peel',
+    'A dog walking a human on a leash',
+    'A shark brushing its teeth',
   ]);
 });
 

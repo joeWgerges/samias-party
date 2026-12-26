@@ -1,0 +1,41 @@
+.phone .screen.gift-phone { padding-block: calc(1.1em + env(safe-area-inset-top)) calc(1em + env(safe-area-inset-bottom)); gap: clamp(.8em, 2.6vh, 1.4em); text-align: center; }
+.gift-phone header { display: flex; justify-content: space-between; text-align: left; align-items: center; }
+.gift-phone header .kicker { text-align: left; margin-bottom: .25em; }
+.phone .gift-phone h1 { font-size: clamp(1.1em, 5.8vw, 1.65em); }
+.gift-phone .timer { font-size: 1.35em; flex: none; }
+.gift-bag { padding: 1.25em .8em; }
+.gift-bag > strong { display: block; font-size: 3.4em; color: var(--wool); margin: .1em 0 .2em; }
+.gift-bag strong small { font: 700 .35em Body, sans-serif; color: var(--ink); }
+.gift-bag > p { font-weight: 700; margin-top: .9em; }
+.gift-strip { display: flex; justify-content: space-evenly; align-items: center; margin: auto; max-width: 19em; }
+.gift-strip .knit, .gift-open { width: 15%; aspect-ratio: 1; object-fit: contain; }
+.gift-open { display: grid; place-content: center; font-weight: 700; line-height: 1.15; }
+.gift-open span { font-size: 1.5em; }
+.gift-options { display: grid; gap: .9em; }
+.gift-options button { text-align: left; padding: 1.05em .85em; border-radius: 14px; border: 2px solid #fff6; box-shadow: 0 4px var(--wool-deep); display: flex; gap: .85em; align-items: center; color: #fff; }
+.gift-options .knit { width: 12%; flex: none; }
+.gift-options .gift-keep { background: #175840; }
+.gift-options .gift-risk { background: #bd253b; }
+.gift-options button[aria-pressed=true] { opacity: 1; outline: 3px solid var(--gold); outline-offset: 2px; }
+.gift-options strong { font-size: clamp(1em, 5.2vw, 1.35em); display: block; }
+.gift-options small { font-size: .9em; display: block; margin-top: .2em; }
+.gift-options p, .gift-watch { font-size: .9em; }
+.gift-cheers p { margin-bottom: .7em; font-weight: 700; }
+.gift-cheers > div { display: grid; grid-template-columns: repeat(6, 1fr); gap: .6em; }
+.gift-cheers button { grid-column: span 2; background: var(--cream); color: var(--ink); box-shadow: 0 3px var(--wool-deep); font-size: .84em; font-weight: 700; border-radius: 12px; padding: .55em .1em; }
+.gift-cheers button:nth-last-child(-n+2) { grid-column: span 3; }
+.gift-cheers button span { display: block; font-size: 2em; }
+.gift-finish li { display: flex; text-align: left; align-items: center; gap: .8em; overflow-wrap: anywhere; }
+.gift-finish li > span { font-size: 1.5em; }
+.gift-finish li + li { border-top: 1px dashed #c9ae84; margin-top: .75em; padding-top: .75em; }
+.gift-finish li p { margin-top: .2em; }
+.phone .shell:has(.gift-phone) .controls small { display: none; }
+@media (max-height: 700px), (max-width: 350px) {
+  .phone .screen.gift-phone { gap: .8em; padding: calc(.75em + env(safe-area-inset-top)) .8em .75em; }
+  .gift-bag { padding: .85em .75em; }
+  .gift-bag > strong { font-size: 2.35em; }
+  .gift-bag > p { font-size: .9em; margin-top: .5em; }
+  .gift-options { gap: .65em; }
+  .gift-options button { padding: .8em .65em; gap: .6em; }
+  .gift-options small, .gift-options p { font-size: .8em; }
+}

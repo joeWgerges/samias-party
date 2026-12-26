@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { connectStore, trackScores, scoreCodec } from './score-store.js';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import qrcode from 'qrcode-generator';
@@ -15,8 +16,14 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN || '*')
   .map((s) => s.trim())
   .filter(Boolean);
 const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 200;
-const EMPTY_ROOM_TTL_MS = Number(process.env.EMPTY_ROOM_TTL_MS) || 30 * 60_000;
-const MAX_ROOM_IDLE_MS = Number(process.env.MAX_ROOM_IDLE_MS) || 6 * 60 * 60_000;
+const store = await connectStore(process.env.SCORE_STORE_URL);
+const prefix = 'samia:room:v1:';
+const roomCodec = code => process.env.SCORE_STORE_SECRET
+  ? scoreCodec(process.env.SCORE_STORE_SECRET, prefix + code)
+  : { encode: JSON.stringify, decode: JSON.parse };
+const keyDigest = key => typeof key === 'string' && createHash('sha256').update(key).digest('hex');
+const EMPTY_ROOM_TTL_MS = Number(process.env.EMPTY_ROOM_TTL_MS) || (store ? 24 * 60 * 60_000 : 30 * 60_000);
+const MAX_ROOM_IDLE_MS = Number(process.env.MAX_ROOM_IDLE_MS) || (store ? 24 : 6) * 60 * 60_000;
 const RATE_LIMIT_ENABLED = process.env.RATE_LIMIT !== '0';
 const root = (p) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -139,6 +146,7 @@ function pushView(room, ws) {
       view: {
         ...room.party.view('host'),
         roomCode: room.code,
+        saveStatus: room.scores?.status,
         links: { online: qr(joinUrl), url: joinUrl, wifi: null, tunnel: 'ready' },
       },
     });
@@ -152,6 +160,7 @@ function broadcast(room) {
   room.queued = true;
   setImmediate(() => {
     room.queued = false;
+    room.scores?.changed();
     for (const ws of room.sockets) pushView(room, ws);
   });
 }
@@ -165,6 +174,7 @@ function cleanupRooms() {
     if (!emptyExpired && !stale) continue;
     for (const ws of room.sockets) ws.close(4004, 'Room expired');
     room.party.dispose();
+    void room.scores?.stop();
     rooms.delete(code);
   }
 }
@@ -174,16 +184,15 @@ function createRoom(appUrl) {
   if (rooms.size >= MAX_ROOMS) return null;
   const code = generateCode();
   if (!code) return null;
-  const hostKey = randomBytes(12).toString('base64url');
+  const hostKey = randomBytes(24).toString('base64url');
+  const room = openRoom({ code, appUrl, hostDigest: keyDigest(hostKey), activeAt: Date.now() });
+  return { code, appUrl, hostKey };
+}
+
+function openRoom({ code, appUrl, hostDigest, activeAt, party: saved }, initial = null) {
   const room = {
-    code,
-    hostKey,
-    appUrl,
-    sockets: new Set(),
-    queued: false,
-    createdAt: Date.now(),
-    lastActivity: Date.now(),
-    party: null,
+    code, hostDigest, appUrl, activeAt, lastActivity: activeAt,
+    sockets: new Set(), queued: false, party: null,
   };
   room.party = new Party({
     onChange: () => broadcast(room),
@@ -197,8 +206,44 @@ function createRoom(appUrl) {
       for (const ws of room.sockets) if (ws.isHost || ws.playerId) send(ws, { t: 'race', progress });
     },
   });
+  if (saved) room.party.restore(saved, { persistent: true });
   rooms.set(code, room);
+  if (store) {
+    room.scores = trackScores({
+      store, key: prefix + code, initial, ttl: EMPTY_ROOM_TTL_MS,
+      encode: roomCodec(code).encode,
+      getState() {
+        const { at, ...party } = room.party.snapshot();
+        return { code, hostDigest, appUrl, activeAt: room.activeAt, party };
+      },
+      onStatus() { for (const ws of room.sockets) if (ws.isHost) pushView(room, ws); },
+    });
+    if (!initial) room.scores.changed();
+  }
   return room;
+}
+
+// Refresh the room lifetime for real participants only. Don't update storage
+// for every swipe or race tap. A final disconnect starts a full grace period.
+function activity(room, leaving = false) {
+  room.lastActivity = Date.now();
+  if (leaving || room.lastActivity - room.activeAt > 5 * 60_000) {
+    room.activeAt = room.lastActivity;
+    room.scores?.changed();
+  }
+}
+
+if (store) {
+  const saved = await store.list(prefix);
+  for (const [key, value] of saved) {
+    const code = key.slice(prefix.length);
+    const record = roomCodec(code).decode(value);
+    if (!/^[A-Z]{4}$/.test(code) || record.code !== code || !record.hostDigest || !Array.isArray(record.party?.players)) {
+      throw Error('Could not restore a saved party room.');
+    }
+    if (Date.now() - record.activeAt < EMPTY_ROOM_TTL_MS) openRoom(record, value);
+  }
+  console.log('Room score storage connected.');
 }
 
 function attach(room, ws, player) {
@@ -210,6 +255,7 @@ function attach(room, ws, player) {
     }
   }
   ws.playerId = player.id;
+  activity(room);
   send(ws, { t: 'welcome', token: player.token, roomCode: room.code });
   room.party.setConnected(player.id, true);
   pushView(room, ws);
@@ -263,7 +309,8 @@ const server = createServer((req, res) => {
   if (pathname === '/health') {
     let players = 0;
     for (const room of rooms.values()) players += room.party.players.size;
-    return sendJson(req, res, 200, { ok: true, rooms: rooms.size, players });
+    const connected = [...rooms.values()].filter(room => [...room.sockets].some(ws => ws.isHost || ws.playerId)).length;
+    return sendJson(req, res, 200, { ok: true, rooms: rooms.size, players, connected, scoreStorage: Boolean(store) });
   }
 
   if (req.method === 'POST' && pathname === '/api/rooms') {
@@ -288,11 +335,12 @@ const server = createServer((req, res) => {
     });
   }
 
-  const art = pathname.match(/^\/art\/([A-Za-z]{4})\/([0-9a-f-]{36})\.svg$/);
+  const art = pathname.match(/^\/art\/([A-Za-z]{4})\/([0-9a-f-]{36})\.(svg|json)$/);
   if (art) {
     const room = rooms.get(normalizeCode(art[1]));
     const strokes = room?.party.gallery.get(art[2]);
     if (!strokes) return res.writeHead(404, corsHeaders(req)).end('Not found');
+    if (art[3] === 'json') return sendJson(req, res, 200, strokes);
     res.writeHead(200, {
       'content-type': 'image/svg+xml',
       'cache-control': 'private, max-age=86400',
@@ -325,15 +373,19 @@ wss.on('connection', (ws, req) => {
   const params = new URL(req.url, 'http://x').searchParams;
   const code = normalizeCode(params.get('room'));
   const room = rooms.get(code);
-  if (!room) return ws.close(4004, 'Room not found');
+  if (!room) {
+    send(ws, { t: 'missing' });
+    return ws.close(4004, 'Room not found');
+  }
+  const screen = params.get('role') === 'tv';
 
   if (params.get('role') === 'host') {
-    if (params.get('key') !== room.hostKey) return ws.close(4003, 'Not allowed');
+    if (keyDigest(params.get('key')) !== room.hostDigest) return ws.close(4003, 'Not allowed');
     ws.isHost = true;
   }
 
   ws.alive = true;
-  room.lastActivity = Date.now();
+  if (ws.isHost) activity(room);
   room.sockets.add(ws);
   if (ws.isHost) pushView(room, ws);
 
@@ -341,10 +393,23 @@ wss.on('connection', (ws, req) => {
   ws.on('error', () => {});
   ws.on('message', (data) => {
     let msg;
+    if (stopping) return;
     try { msg = JSON.parse(data); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
-    room.lastActivity = Date.now();
     try {
+      if (screen && !ws.isHost) {
+        if (msg.t !== 'openTV' || keyDigest(msg.key) !== room.hostDigest) {
+          send(ws, { t: 'denied' });
+          return ws.close(4003, 'Not allowed');
+        }
+        ws.isHost = true;
+        activity(room);
+        return pushView(room, ws);
+      }
+      if (ws.isHost || ws.playerId) {
+        activity(room);
+        if (msg.t === 'sync') return send(ws, { t: 'sync', now: Date.now() });
+      }
       if (ws.isHost) onHostMessage(room, ws, msg);
       else onPlayerMessage(room, ws, msg);
     } catch (err) {
@@ -353,7 +418,7 @@ wss.on('connection', (ws, req) => {
   });
   ws.on('close', () => {
     room.sockets.delete(ws);
-    room.lastActivity = Date.now();
+    if (ws.isHost || ws.playerId) activity(room, true);
     if (ws.playerId) room.party.setConnected(ws.playerId, false);
   });
 });
@@ -370,8 +435,18 @@ setInterval(() => {
 
 setInterval(cleanupRooms, 60_000).unref();
 
-function stop() {
-  for (const room of rooms.values()) room.party.dispose();
+let stopping = false;
+async function stop() {
+  if (stopping) return;
+  stopping = true;
+  setTimeout(() => process.exit(1), 8000).unref();
+  server.close();
+  await Promise.all([...rooms.values()].map(async room => {
+    room.party.dispose();
+    room.scores?.changed();
+    await room.scores?.stop();
+  }));
+  store?.close();
   process.exit(0);
 }
 process.on('SIGINT', stop);
