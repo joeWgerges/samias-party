@@ -9,6 +9,7 @@ import { WhispersTV } from '/whispers-tv.js';
 import { RescueTV } from '/rescue-tv.js';
 import { ClueTV } from '/bible.js';
 import { findMode } from '/modes.js';
+import { ScreenSharing, ScreenJoin, ScreenBadge } from '/room-screens.js';
 import { JoesTV } from '/joes.js';
 import { unlockSound, soundOn, startSong, stopSong, sfx, speak, hush } from '/sound.js';
 
@@ -75,33 +76,38 @@ function AdminMenu({ view }) {
       ${view.players.map((p) => html`<option key=${p.id} value=${`=${p.name}`} selected=${value === `=${p.name}`}>${p.name}</option>`)}
       ${away && html`<option value=${`=${view.admin}`} selected>${view.admin} (not here yet)</option>`}
       <option value="none" selected=${value === 'none'}>Big screen only</option>
-    </select><span>${view.admin === null ? 'Games start from here only.' : 'Can start games from their phone.'}</span></div>`;
+    </select><span>${view.admin === null ? 'Games start from here only.' : 'Choose one player from either home to run games.'}</span></div>`;
 }
 
-function Lobby({ view }) {
+function Lobby({ view, onLeave }) {
   const players = [...view.players].sort((a, b) => b.score - a.score);
   const scored = players.some((p) => p.score > 0);
   return html`<main class="lobby">
     <header>
       <h1>${BRAND_TITLE}</h1>
       <p class="slogan">${BRAND_SLOGAN}</p>
+      ${view.screenOnly ? html`<${ScreenBadge} onLeave=${onLeave} />` : html`<${ScreenSharing} view=${view} send=${msg => net.send(msg)} />`}
     </header>
     <${JoinCode} links=${view.links} roomCode=${view.roomCode} />
     <section class="patch guests">
       <div class="guests-top"><h2>${players.length ? (scored ? 'Scores' : `${players.length} at the party`) : 'Waiting for the first guest'}</h2>
         ${players.length > 0 && view.saveStatus && html`<span class=${`save-status ${view.saveStatus}`} role="status">${view.saveStatus === 'saved' ? 'Scores saved' : view.saveStatus === 'saving' ? 'Saving scores…' : view.saveStatus === 'conflict' ? 'Reopen this TV to save' : 'Retrying score save…'}</span>`}
-        ${scored && html`<button class="primary crown" onClick=${() => net.send({ t: 'control', do: 'finale', sceneId: view.sceneId })}>Crown the winner</button>`}</div>
+        ${!view.screenOnly && scored && html`<button class="primary crown" onClick=${() => net.send({ t: 'control', do: 'finale', sceneId: view.sceneId })}>Crown the winner</button>`}</div>
       ${players.length > 0 && html`<ul class=${players.length > 12 ? 'many' : ''}>${players.map((p) => html`<li key=${p.id} class=${p.connected ? '' : 'away'}>
         <${Person} p=${p} />
         ${scored && html`<b>${p.score}</b>`}
-        <button class="kick" title=${`Remove ${p.name}`} aria-label=${`Remove ${p.name}`} onClick=${() => confirm(`Remove ${p.name}?`) && net.send({ t: 'kick', id: p.id })}>×</button>
+        ${!view.screenOnly && html`<button class="kick" title=${`Remove ${p.name}`} aria-label=${`Remove ${p.name}`} onClick=${() => confirm(`Remove ${p.name}?`) && net.send({ t: 'kick', id: p.id })}>×</button>`}
       </li>`)}</ul>`}
-      <${AdminMenu} view=${view} />
+      ${view.screenOnly
+        ? html`<p class="hint admin">${view.captainId ? `Game admin · ${byId(view)(view.captainId).name}` : 'The main TV controls the game.'}</p>`
+        : html`<${AdminMenu} view=${view} />`}
     </section>
     <nav class="games">
-      ${view.games.map((g) => html`<button class="game" disabled=${!g.ready} onClick=${() => net.send({ t: 'control', do: 'start', game: g.id, sceneId: view.sceneId })}>
-        <${Knit} name=${RULES[g.id].icon} color="#8E1F2F" /><span><strong>${g.title}</strong>${!g.ready && html`<small>Needs ${g.min} players</small>`}</span>
-      </button>`)}
+      ${view.games.map((g) => {
+        const label = html`<${Knit} name=${RULES[g.id].icon} color="#8E1F2F" /><span><strong>${g.title}</strong>${!g.ready && html`<small>Needs ${g.min} players</small>`}</span>`;
+        return view.screenOnly ? html`<div class="game" key=${g.id}>${label}</div>`
+          : html`<button class="game" key=${g.id} disabled=${!g.ready} onClick=${() => net.send({ t: 'control', do: 'start', game: g.id, sceneId: view.sceneId })}>${label}</button>`;
+      })}
     </nav>
   </main>`;
 }
@@ -329,9 +335,9 @@ function Finale({ view }) {
   </main>`;
 }
 
-function Screen({ view, sound }) {
+function Screen({ view, sound, onLeave }) {
   const { type, phase } = view.scene;
-  const send = (msg) => net.send(msg);
+  const send = view.screenOnly ? () => {} : msg => net.send(msg);
   if (type === 'whispers') return html`<${WhispersTV} view=${view} sound=${sound} send=${send} />`;
   if (type === 'clues') return html`<${ClueTV} view=${view} sound=${sound} />`;
   if (type === 'rescue') return html`<${RescueTV} view=${view} sound=${sound} send=${send} />`;
@@ -351,7 +357,7 @@ function Screen({ view, sound }) {
   if (type === 'sketch') return html`<${Sketch} view=${view} />`;
   if (type === 'charades') return html`<${Charades} view=${view} />`;
   if (type === 'finale') return html`<${Finale} view=${view} />`;
-  return html`<${Lobby} view=${view} />`;
+  return html`<${Lobby} view=${view} onLeave=${onLeave} />`;
 }
 
 function App() {
@@ -452,10 +458,11 @@ function App() {
 
   if (status === 'denied') return html`<main class="loading host-notice">
     <h1>Private big screen</h1>
-    <p>This room belongs to another TV. Start your own room or join this room on your phone.</p>
+    <p>Ask the main TV to approve this screen, or join as a player on your phone.</p>
     <div class="notice-actions">
       <button class="primary" onClick=${startFreshRoom}>Start a New Party</button>
-      ${roomCode && html`<a class="secondary" href=${`/join/${roomCode}`}>Join Room ${roomCode}</a>`}
+      ${roomCode && html`<a class="secondary" href=${`/screen#${roomCode}`}>Join on TV</a>
+        <a class="quiet" href=${`/join/${roomCode}`}>Join Room ${roomCode}</a>`}
     </div>
   </main>`;
   if (status === 'notfound') return html`<main class="loading host-notice">
@@ -477,8 +484,120 @@ function App() {
   return html`<div class=${`stage on-${view.scene.type}`}>
     <${Screen} view=${view} sound=${sound} key=${view.scene.type + (view.scene.phase === 'results')} />
     <${Controls} view=${view} />
+    ${view.scene.type !== 'lobby' && view.screens?.pending && html`<${InGameApproval} request=${view.screens.pending} />`}
     ${!sound && html`<button class="sound" onClick=${() => {}}>Turn sound on</button>`}
     ${!online && html`<div class="offline">Lost the connection. Trying again</div>`}
   </div>`;
 }
-render(html`<${App} />`, document.getElementById('app'));
+
+function InGameApproval({ request }) {
+  const remaining = useSeconds(request.expiresAt);
+  if (!remaining) return null;
+  const respond = t => net.send({ t, id: request.id });
+  return html`<aside class="screen-in-game" role="group" aria-label="TV request">
+    <span>Allow TV <b>${request.label}</b>?</span>
+    <button class="secondary" onClick=${() => respond('approveScreen')}>Allow TV</button>
+    <button onClick=${() => respond('declineScreen')}>Decline</button>
+  </aside>`;
+}
+
+// Extra TVs have their own socket and a tab-scoped display seat. They never
+// open the host flow, restore a host key, or send a game control.
+const SCREEN_SEAT = 'samia-extra-screen';
+function ExtraTV() {
+  const [view, setView] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [online, setOnline] = useState(true);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(null);
+  const [sound, setSound] = useState(false);
+  const [initialCode] = useState(() => /^#[A-Za-z]{4}$/.test(location.hash) ? location.hash.slice(1).toUpperCase() : '');
+  const active = useRef(null);
+
+  function leave(message = '', notify = false, keepSeat = false) {
+    const current = active.current;
+    active.current = null;
+    clearTimeout(current?.timer);
+    if (notify) current?.socket.send({ t: 'leaveScreen' });
+    current?.socket.stop();
+    if (!keepSeat) {
+      try { sessionStorage.removeItem(SCREEN_SEAT); } catch { /* private browsing */ }
+    }
+    setTVActive(false);
+    setPending(null); setBusy(false); setError(message); setView(null); setOnline(true);
+  }
+
+  function join(code, savedToken) {
+    leave('', false, Boolean(savedToken));
+    setBusy(true);
+    const attempt = { token: savedToken };
+    active.current = attempt;
+    const fail = message => { if (active.current === attempt) leave(message); };
+    attempt.timer = setTimeout(() => fail('Could not reach the party. Try again.'), 90_000);
+    attempt.socket = connect('/ws?role=screen', {
+      onOpen: () => {
+        if (active.current !== attempt) return;
+        attempt.socket.send(attempt.token
+          ? { t: 'openScreen', roomCode: code, token: attempt.token }
+          : { t: 'pairScreen', code });
+      },
+      onStatus: connected => { if (active.current === attempt) setOnline(connected); },
+      onDenied: () => fail('Enter the room code to ask the main TV for approval.'),
+      onNotFound: () => fail('This party has ended.'),
+      onMessage: msg => {
+        if (active.current !== attempt) return;
+        if (msg.t === 'screenError') return fail(msg.message);
+        if (msg.t === 'screenPending') {
+          clearTimeout(attempt.timer);
+          syncClock(msg.now);
+          setPending(msg);
+          attempt.timer = setTimeout(() => fail('Approval timed out. Please try again.'), 125_000);
+        }
+        if (msg.t === 'screenWelcome') {
+          attempt.token = msg.token;
+          try { sessionStorage.setItem(SCREEN_SEAT, JSON.stringify({ code, token: msg.token })); } catch { /* can still reconnect in this tab */ }
+        }
+        if (msg.t === 'tick') live.tick(msg);
+        if (msg.t === 'race') paintRace(msg.progress);
+        if (msg.t !== 'view' || !msg.view.screenOnly) return;
+        clearTimeout(attempt.timer);
+        setTVActive(true);
+        keepFresh(msg.view.version);
+        syncClock(msg.view.now);
+        setPending(null); setBusy(false); setView(msg.view);
+      },
+    });
+  }
+
+  useEffect(() => {
+    document.title = `${BRAND_TITLE} — Join on TV`;
+    if (location.hash) history.replaceState(null, '', '/screen');
+    let seat;
+    try { seat = JSON.parse(sessionStorage.getItem(SCREEN_SEAT)); } catch { /* no saved screen */ }
+    if (seat?.code && seat.token && (!initialCode || seat.code === initialCode)) join(seat.code, seat.token);
+    const unlock = () => { keepTVAwake(); unlockSound().then(() => setSound(soundOn())); };
+    addEventListener('pointerdown', unlock);
+    addEventListener('keydown', unlock);
+    document.addEventListener('visibilitychange', keepTVAwake);
+    return () => {
+      removeEventListener('pointerdown', unlock);
+      removeEventListener('keydown', unlock);
+      document.removeEventListener('visibilitychange', keepTVAwake);
+      clearTimeout(active.current?.timer);
+      active.current?.socket.stop();
+      active.current = null;
+      setTVActive(false);
+    };
+  }, []);
+
+  if (!view) return html`<${ScreenJoin} onConnect=${code => join(code)} error=${error} busy=${busy}
+    initialCode=${initialCode} pending=${pending} onCancel=${() => leave()} />`;
+  return html`<div class=${`stage extra-tv on-${view.scene.type}`}>
+    <${Screen} view=${view} sound=${sound} onLeave=${() => leave('This TV has left the party.', true)}
+      key=${view.scene.type + (view.scene.phase === 'results')} />
+    ${!sound && html`<button class="sound">Turn sound on</button>`}
+    ${!online && html`<div class="offline">Lost the connection. Trying again</div>`}
+  </div>`;
+}
+
+render(/^\/screen\/?$/.test(location.pathname) ? html`<${ExtraTV} />` : html`<${App} />`, document.getElementById('app'));

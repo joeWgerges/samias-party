@@ -79,7 +79,7 @@ function Home() {
         </div>
         <h1>${BRAND_TITLE}</h1>
         <p class="slogan">${BRAND_SLOGAN}</p>
-        <p class="home-sub">The TV is the game board. Everyone's phone is the controller. Every family gets their own private party room.</p>
+        <p class="home-sub">One party, even in different homes. Share the same room code across TVs and phones.</p>
       </header>
 
       <section class="home-cards">
@@ -88,7 +88,7 @@ function Home() {
             <${Knit} name="gift" color="#8E1F2F" />
             <div>
               <h2>Host a Family Party</h2>
-              <p>Open this on your TV, Apple TV, or laptop to create a private room with a QR code.</p>
+              <p>Start one room on the main TV or laptop. Share its four letters with everyone.</p>
             </div>
           </div>
           <button class="primary" disabled=${hosting} onClick=${hostParty}>
@@ -102,7 +102,7 @@ function Home() {
             <${Knit} name="bell" color="#1E4B3B" />
             <div>
               <h2>Join a Party</h2>
-              <p>Scan the QR code on the TV, or type the 4-letter room code below.</p>
+              <p>Scan the QR code or enter the four letters to play on your phone. On another big screen, choose Join on TV.</p>
             </div>
           </div>
           <div class="code-row">
@@ -121,6 +121,10 @@ function Home() {
               ${joining ? 'Checking…' : 'Join'}
             </button>
           </div>
+          <a class="join-tv-link" href=${code.length === 4 ? `/screen#${code}` : '/screen'}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="2" /><path d="M8 21h8m-4-3v3" /></svg>
+            Join on TV
+          </a>
         </form>
       </section>
 

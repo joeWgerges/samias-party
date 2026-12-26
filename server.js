@@ -6,6 +6,7 @@ import { connectStore, trackScores, scoreCodec } from './score-store.js';
 import { fileURLToPath } from 'node:url';
 import { createDashboardAccess, dashboardConfigured } from './dashboard-access.js';
 import { createDashboardStats } from './dashboard-stats.js';
+import { createScreenPairing } from './screen-pairing.js';
 import { WebSocketServer } from 'ws';
 import qrcode from 'qrcode-generator';
 import { Party, MAX_PLAYERS } from './game.js';
@@ -147,25 +148,36 @@ function allowCreate(ip) {
 // ---- multi-family room manager ----
 
 const rooms = new Map();
+const screens = createScreenPairing({ rateLimit: RATE_LIMIT_ENABLED });
 const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
 
 function pushView(room, ws) {
-  if (ws.isHost) {
+  if (ws.isHost || ws.screenGrant) {
     const joinUrl = `${room.appUrl}/join/${room.code}`;
+    const links = { online: qr(joinUrl), url: joinUrl, wifi: null, tunnel: 'ready' };
+    const tv = room.party.view('host');
+    if (ws.screenGrant) {
+      // Only public game fields go to a paired TV. No administrative state,
+      // private room recovery data, player-specific clues or pairing requests.
+      const { version, now, sceneId, players, games, scene } = tv;
+      return send(ws, { t: 'view', view: {
+        screenOnly: true, version, now, sceneId, players, games, scene,
+        roomCode: room.code, links, controls: [], captainId: tv.captainId,
+      } });
+    }
     const backup = room.scores?.value && room.scores.value !== ws.lastBackup ? room.scores.value : undefined;
     if (backup) ws.lastBackup = backup;
-    send(ws, {
-      t: 'view', backup,
-      view: {
-        ...room.party.view('host'),
-        roomCode: room.code,
-        saveStatus: room.scores?.status,
-        links: { online: qr(joinUrl), url: joinUrl, wifi: null, tunnel: 'ready' },
-      },
-    });
+    send(ws, { t: 'view', backup, view: {
+      ...tv, roomCode: room.code, saveStatus: room.scores?.status,
+      links, screens: screens.status(room),
+    } });
   } else if (ws.playerId) {
     send(ws, { t: 'view', view: { ...room.party.view(ws.playerId), roomCode: room.code } });
   }
+}
+
+function refreshHosts(room) {
+  for (const ws of room.sockets) if (ws.isHost) pushView(room, ws);
 }
 
 function broadcast(room) {
@@ -186,6 +198,7 @@ function cleanupRooms() {
     const emptyExpired = room.sockets.size === 0 && idle > EMPTY_ROOM_TTL_MS;
     const stale = idle > MAX_ROOM_IDLE_MS;
     if (!emptyExpired && !stale) continue;
+    dismissScreenRequest(room, room.screenRequest?.id, 'This party has ended.');
     for (const ws of room.sockets) ws.close(4004, 'Room expired');
     ownerStats?.observe(room, 'close');
     room.party.dispose();
@@ -204,22 +217,23 @@ function createRoom(appUrl) {
   return { code, appUrl, hostKey };
 }
 
-function openRoom({ code, appUrl, hostDigest, activeAt, party: saved }, initial = null) {
+function openRoom({ code, appUrl, hostDigest, activeAt, party: saved, screenGrants }, initial = null) {
   const room = {
     code, hostDigest, appUrl, activeAt, lastActivity: activeAt,
     sockets: new Set(), queued: false, party: null,
   };
+  screens.initialize(room, initial ? screenGrants : undefined);
   room.party = new Party({
     onChange: () => broadcast(room),
     onGameStart: () => ownerStats?.observe(room, 'begin'),
     onTick: (tick, everyone) => {
-      for (const ws of room.sockets) if (ws.isHost || (everyone && ws.playerId)) send(ws, { t: 'tick', ...tick });
+      for (const ws of room.sockets) if (ws.isHost || ws.screenGrant || (everyone && ws.playerId)) send(ws, { t: 'tick', ...tick });
     },
     onTell: (id, msg) => {
       for (const ws of room.sockets) if (ws.playerId === id) send(ws, msg);
     },
     onRace: (progress) => {
-      for (const ws of room.sockets) if (ws.isHost || ws.playerId) send(ws, { t: 'race', progress });
+      for (const ws of room.sockets) if (ws.isHost || ws.screenGrant || ws.playerId) send(ws, { t: 'race', progress });
     },
   });
   if (saved) room.party.restore(saved, { persistent: true });
@@ -230,9 +244,10 @@ function openRoom({ code, appUrl, hostDigest, activeAt, party: saved }, initial 
       ...roomCodec(code),
       getState() {
         const { at, ...party } = room.party.snapshot();
-        return { code, hostDigest, appUrl, activeAt: room.activeAt, party };
+        const grants = room.screenGrants.size ? { screenGrants: [...room.screenGrants] } : {};
+        return { code, hostDigest, appUrl, activeAt: room.activeAt, party, ...grants };
       },
-      onStatus(status) { if (status !== 'saving') for (const ws of room.sockets) if (ws.isHost) pushView(room, ws); },
+      onStatus(status) { if (status !== 'saving') refreshHosts(room); },
     });
     if (!initial) room.scores.changed();
   }
@@ -322,6 +337,88 @@ function onHostMessage(room, ws, msg) {
   if (msg.t === 'control') room.party.control(msg);
   if (msg.t === 'kick') dropPlayer(room, msg.id);
   if (msg.t === 'admin') room.party.setAdmin(msg.name);
+  if (msg.t === 'approveScreen') {
+    const result = screens.approve(room, msg.id);
+    if (!result) return;
+    if (!result.grant) {
+      denyScreen(result.socket, 'This request expired. Please try again.');
+      return refreshHosts(room);
+    }
+    send(result.socket, { t: 'screenWelcome', roomCode: room.code, token: result.token });
+    room.scores?.changed();
+    subscribeScreen(room, result.socket, result.grant);
+  }
+  if (msg.t === 'declineScreen') dismissScreenRequest(room, msg.id, 'The main TV declined the request.');
+  if (msg.t === 'revokeScreens') {
+    dismissScreenRequest(room, room.screenRequest?.id, 'The main TV cancelled the request.');
+    room.screenGrants.clear();
+    for (const other of room.sockets) if (other.screenGrant) disconnectScreen(room, other);
+    room.scores?.changed();
+    refreshHosts(room);
+  }
+}
+
+// A display never goes through the host or player message handlers.
+function denyScreen(ws, message) {
+  if (ws.readyState !== 1) return;
+  send(ws, { t: 'screenError', message });
+  ws.close(4003, 'Screen not connected');
+}
+
+function dismissScreenRequest(room, id, reason) {
+  const pair = screens.take(room, id);
+  if (!pair) return;
+  if (reason) denyScreen(pair.socket, reason);
+  refreshHosts(room);
+}
+
+function disconnectScreen(room, ws) {
+  room.sockets.delete(ws);
+  ws.screenGrant = null;
+  denyScreen(ws, 'This TV was disconnected. Enter the room code to ask again.');
+}
+
+function subscribeScreen(room, ws, grant) {
+  // A page refresh can briefly leave two sockets for one approved browser.
+  for (const old of room.sockets) if (old.screenGrant === grant) disconnectScreen(room, old);
+  ws.isScreen = true;
+  ws.screenGrant = grant;
+  subscribeRoom(room, ws);
+  refreshHosts(room);
+}
+
+function connectScreen(ws, req) {
+  const timeout = setTimeout(() => denyScreen(ws, 'Please enter the room code again.'), 15_000).unref();
+  ws.once('close', () => clearTimeout(timeout));
+  ws.once('message', data => {
+    clearTimeout(timeout);
+    if (stopping) return ws.close();
+    let msg;
+    try { msg = JSON.parse(data); } catch { return denyScreen(ws, 'Please try again.'); }
+    if (msg?.t === 'openScreen') {
+      const room = rooms.get(msg.roomCode);
+      const grant = screens.resume(room, msg.token);
+      if (!grant) return denyScreen(ws, 'This TV needs approval again. Enter the room code.');
+      return subscribeScreen(room, ws, grant);
+    }
+    const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress;
+    if (!screens.allow(ip)) return denyScreen(ws, 'Too many requests. Please wait five minutes and try again.');
+    const room = msg?.t === 'pairScreen' && typeof msg.code === 'string' && /^[A-Z]{4}$/.test(msg.code) && rooms.get(msg.code);
+    if (!room || ![...room.sockets].some(s => s.isHost && s.readyState === 1)) {
+      return denyScreen(ws, 'Check the room code and make sure the main TV is connected.');
+    }
+    const request = screens.request(room, ws);
+    if (!request) return denyScreen(ws, room.screenRequest
+      ? 'Another TV is waiting for approval. Please try again shortly.'
+      : 'The main TV needs to disconnect an extra screen first.');
+    const { id, label, expiresAt } = request;
+    room.screenRequest.timeout = setTimeout(() => {
+      dismissScreenRequest(room, id, 'Approval timed out. Please try again.');
+    }, Math.max(1, expiresAt - Date.now())).unref();
+    ws.once('close', () => dismissScreenRequest(room, id));
+    send(ws, { t: 'screenPending', label, expiresAt, now: Date.now() });
+    refreshHosts(room);
+  });
 }
 
 // ---- HTTP server ----
@@ -350,7 +447,7 @@ const server = createServer((req, res) => {
   if (pathname === '/health') {
     let players = 0;
     for (const room of rooms.values()) players += room.party.players.size;
-    const connected = [...rooms.values()].filter(room => [...room.sockets].some(ws => ws.isHost || ws.playerId)).length;
+    const connected = [...rooms.values()].filter(room => [...room.sockets].some(ws => ws.isHost || ws.screenGrant || ws.playerId)).length;
     return sendJson(req, res, 200, { ok: true, rooms: rooms.size, players, connected, scoreStorage: Boolean(store) });
   }
 
@@ -396,6 +493,7 @@ const server = createServer((req, res) => {
   if (!file) {
     if (pathname === '/') file = files.get('/index.html');
     else if (pathname === '/dashboard' || pathname === '/dashboard/') file = files.get('/dashboard.html');
+    else if (/^\/screen\/?$/.test(pathname)) file = files.get('/host.html');
     else if (/^\/(host|tv)(\/[A-Za-z]{4})?$/.test(pathname)) file = files.get('/host.html');
     else if (/^\/(join|play)(\/[A-Za-z]{4})?$/.test(pathname)) file = files.get('/play.html');
   }
@@ -426,6 +524,7 @@ wss.on('connection', (ws, req) => {
     send(ws, { t: 'missing' });
     ws.close(4004, 'Room not found');
   };
+  if (params.get('role') === 'screen') return connectScreen(ws, req);
   if (params.get('role') === 'tv') {
     // Don't attach a TV to any room until it proves it owns the invitation.
     const expiry = setTimeout(() => ws.close(4003, 'Not allowed'), 15_000).unref();
@@ -459,7 +558,7 @@ function subscribeRoom(room, ws) {
   ws.alive = true;
   if (ws.isHost) activity(room);
   room.sockets.add(ws);
-  if (ws.isHost) pushView(room, ws);
+  if (ws.isHost || ws.screenGrant) pushView(room, ws);
 
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', (data) => {
@@ -468,6 +567,17 @@ function subscribeRoom(room, ws) {
     try { msg = JSON.parse(data); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
     try {
+      if (ws.isScreen) {
+        if (!ws.screenGrant || !room.screenGrants.has(ws.screenGrant)) return;
+        if (msg.t === 'sync') return send(ws, { t: 'sync', now: Date.now() });
+        if (msg.t === 'leaveScreen') {
+          room.screenGrants.delete(ws.screenGrant);
+          disconnectScreen(room, ws);
+          room.scores?.changed();
+          refreshHosts(room);
+        }
+        return;
+      }
       if (ws.isHost || ws.playerId) {
         activity(room);
         if (msg.t === 'sync') return send(ws, { t: 'sync', now: Date.now() });
@@ -482,6 +592,7 @@ function subscribeRoom(room, ws) {
   ws.on('close', () => {
     room.sockets.delete(ws);
     if (stopping || rooms.get(room.code) !== room) return;
+    if (ws.screenGrant) return refreshHosts(room);
     if (ws.isHost || ws.playerId) activity(room, true);
     if (ws.playerId) room.party.setConnected(ws.playerId, false);
   });
@@ -507,6 +618,7 @@ async function stop() {
   setTimeout(() => process.exit(1), 8000).unref();
   server.close();
   await Promise.all([...rooms.values()].map(async room => {
+    clearTimeout(room.screenRequest?.timeout);
     ownerStats?.observe(room, 'close');
     room.party.dispose();
     room.scores?.changed();

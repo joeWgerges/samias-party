@@ -582,3 +582,7 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .save-status { font: 600 .68em Body, sans-serif; color: var(--pine); margin-left: auto; margin-right: .9em; padding-top: .2em; white-space: nowrap; }
 .save-status.retrying, .save-status.conflict { color: #8E1F2F; }
 .home-card .resume-party { font-size: 1em; min-height: 2.8em; }
+
+.home-card .join-tv-link { position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; gap: .55em; color: var(--pine); text-underline-offset: .18em; font-weight: 700; font-size: 1.05em; min-height: 2.45em; margin: -.55em 0 -.28em; }
+.home-card .join-tv-link:hover { color: var(--wool); }
+.home-card .join-tv-link:focus-visible { outline: 3px solid var(--pine); border-radius: 6px; }

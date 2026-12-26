@@ -5,6 +5,7 @@
   "rewrites": [
     { "source": "/dashboard", "destination": "/dashboard.html" },
     { "source": "/api/dashboard/:action", "destination": "https://samias-party-server.onrender.com/api/dashboard/:action" },
+    { "source": "/screen", "destination": "/host.html" },
     { "source": "/host", "destination": "/host.html" },
     { "source": "/host/:code", "destination": "/host.html" },
     { "source": "/tv", "destination": "/host.html" },

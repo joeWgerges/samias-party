@@ -1,0 +1,75 @@
+.screen-tv-icon { display: block; width: 1.4em; height: 1.4em; flex: none; }
+.host .lobby header:has(> .screen-sharing), .host .lobby header:has(> .screen-display-badge) { position: relative; padding-right: 17.5em; }
+.screen-sharing { display: flex; flex-direction: column; align-items: flex-end; gap: .22em; }
+.lobby header > .screen-sharing { position: absolute; right: 0; top: .05em; }
+.screen-share-button { display: inline-flex; gap: .55em; align-items: center; justify-content: center; background: var(--cream); color: var(--pine); border: 2px solid #c9ae84; border-radius: 10px; padding: .58em .9em; font-weight: 700; font-size: .9em; min-height: 2.8em; }
+.screen-share-button:hover { background: #fff7e7; }
+.screen-share-count { font-size: .72em; font-weight: 600; color: var(--cream); padding-right: .25em; }
+.screen-pair-dialog { border: 0; padding: 1.25em 1.7em 1.2em; border-radius: 20px; color: var(--ink); background: var(--cream); width: min(94vw, 36em); max-height: 93dvh; overflow-y: auto; margin: auto; box-shadow: 0 12px 70px #24080ba8; text-align: center; font: 500 clamp(17px, min(1.7vw, 2.8vh), 28px)/1.4 Body, system-ui, sans-serif; outline: 2px dashed #c9ae84; outline-offset: -7px; }
+.screen-pair-dialog::backdrop { background: #24080bd9; }
+.screen-pair-top { display: flex; justify-content: center; position: relative; padding: .05em 2em .35em; }
+.screen-pair-symbol { color: var(--pine); }
+.screen-pair-symbol .screen-tv-icon { width: 2.4em; height: 2.4em; }
+.screen-dialog-close { position: absolute; right: -.25em; top: -.25em; font: 500 1.8em/1 Body, sans-serif; width: 1.5em; height: 1.5em; border-radius: 50%; color: var(--ink-soft); }
+.screen-dialog-close:hover { background: var(--cream-dim); }
+.host .screen-pair-dialog h2 { font-size: 1.62em; margin: 0 0 .45em; color: var(--pine); }
+.screen-pair-dialog > p { max-width: 29em; margin-inline: auto; }
+.screen-pair-address { margin: .65em 0 .35em; }
+.screen-pair-address a { display: inline-block; font-weight: 700; color: var(--pine); font-size: 1.15em; text-underline-offset: .15em; overflow-wrap: anywhere; }
+.screen-pair-code-block { background: #fffaf0; border: 1px solid #c9ae84; border-radius: 12px; padding: .55em .9em .6em; margin-block: .6em .8em; }
+.screen-pair-code { color: var(--wool); font: 400 clamp(36px, 4.5vw, 68px)/1.2 Display, Impact, sans-serif; letter-spacing: .13em; white-space: nowrap; padding-left: .13em; font-variant-numeric: tabular-nums; }
+.screen-pair-expiry { color: var(--ink-soft); margin-top: .35em; font-size: .86em; }
+.screen-pair-expiry span { font-variant-numeric: tabular-nums; font-weight: 700; }
+.screen-pair-wait { margin: 1em auto; padding: 1em; background: #fff8ec; border-radius: 12px; font-size: 1.1em; color: var(--pine); }
+.screen-pair-success { display: grid; justify-items: center; gap: .55em; margin: .9em auto; color: var(--pine); font-weight: 700; }
+.screen-pair-success .knit { width: 3.2em; height: 3.2em; object-fit: contain; }
+.screen-pair-notice { color: #854420; font-size: .9em; padding: .4em .25em; }
+.screen-pair-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5em .7em; margin: .8em 0; }
+.screen-pair-actions .primary, .screen-pair-actions .secondary { font-size: .86em; min-height: 2.8em; padding: .7em 1.05em; }
+.screen-text-button { padding: .7em .5em; color: var(--pine); font-weight: 700; text-decoration: underline; text-underline-offset: .15em; min-height: 2.8em; }
+.screen-pair-dialog .screen-pair-guidance { font-size: .79em; line-height: 1.4; color: var(--ink-soft); margin-top: 1em; }
+.screen-pair-management { display: flex; flex-wrap: wrap; justify-content: center; gap: .2em 1.1em; margin-top: .75em; border-top: 1px solid #c9ae84; padding-top: .4em; }
+.screen-pair-management button { font-size: .76em; color: var(--ink-soft); text-decoration: underline; text-underline-offset: .15em; padding: .5em .25em; min-height: 2.7em; }
+.host .screen-join-page { height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2em; padding: 1.4em; font: 500 clamp(17px, min(1.55vw, 2.6vh), 28px)/1.4 Body, system-ui, sans-serif; }
+.screen-join-brand { display: flex; gap: .65em; align-items: center; }
+.screen-join-brand .knit { width: 2.4em; height: 2.4em; object-fit: contain; }
+.screen-join-brand p { font: 400 1.5em/1.1 Display, Impact, sans-serif; color: var(--cream); }
+.screen-join-panel { width: min(100%, 28em); text-align: center; padding: 1.3em 1.6em 1.2em; }
+.screen-join-icon { display: flex; justify-content: center; color: var(--pine); margin-bottom: .5em; }
+.screen-join-icon .screen-tv-icon { width: 2.1em; height: 2.1em; }
+.host .screen-join-panel h1 { font-size: 1.8em; margin-bottom: .4em; color: var(--pine); }
+.screen-join-panel > p { color: var(--ink-soft); }
+.screen-join-panel > p strong { font-family: Body, system-ui, sans-serif; font-weight: 700; }
+.screen-join-panel form { display: grid; gap: .5em; margin: 1.2em 0 1em; text-align: left; }
+.screen-join-panel label { font: 700 1em/1.2 Body, system-ui, sans-serif; }
+.screen-join-panel input { font: 400 clamp(26px, 3.2vw, 45px)/1.2 Display, Impact, sans-serif; text-align: center; letter-spacing: .12em; padding: .5em .4em .5em .52em; }
+.screen-join-panel input::placeholder { color: #94847e; }
+.screen-join-panel small { font-size: .8em; color: var(--ink-soft); }
+.screen-join-panel .primary { margin-top: .4em; font-size: 1em; min-height: 3em; }
+.screen-join-error { color: #a3182b; font-size: .9em; font-weight: 700; line-height: 1.4; }
+.screen-join-panel .screen-join-explain { font-size: .83em; }
+.screen-join-links { display: flex; justify-content: center; gap: .6em 1.3em; flex-wrap: wrap; margin-top: 1em; font-size: .83em; }
+.screen-join-links a { color: var(--pine); text-underline-offset: .17em; padding-block: .3em; }
+.screen-display-badge { display: flex; align-items: flex-end; flex-direction: column; color: var(--cream); gap: .2em; }
+.lobby header > .screen-display-badge { position: absolute; top: .1em; right: 0; }
+.screen-display-badge > span { display: inline-flex; align-items: center; gap: .45em; font-weight: 700; font-size: .88em; }
+.screen-display-badge > button { color: var(--cream); text-decoration: underline; text-underline-offset: .17em; font-size: .72em; padding: .35em .1em; }
+.screen-leave-confirm { position: absolute; top: 2.1em; right: 0; z-index: 4; width: 18em; background: var(--cream); color: var(--ink); border-radius: 10px; border: 1px solid #c9ae84; padding: .8em 1em; box-shadow: 0 6px 24px #24080b66; font-size: .86em; }
+.screen-leave-confirm p { margin-bottom: .4em; }
+.screen-leave-confirm button { color: var(--pine); font-weight: 700; text-decoration: underline; text-underline-offset: .15em; padding: .5em .15em; margin-right: .7em; }
+@media (max-width: 900px) { .host .lobby header:has(> .screen-sharing), .host .lobby header:has(> .screen-display-badge) { padding-right: 15em; } .screen-share-button { font-size: .78em; padding-inline: .7em; } .screen-share-count { font-size: .65em; } }
+@media (max-width: 600px) { .screen-pair-dialog { padding: 1.2em 1.1em; width: calc(100vw - 22px); max-height: calc(100dvh - 24px); font-size: 16px; } .host .screen-pair-dialog h2 { font-size: 1.5em; } .screen-pair-code { font-size: clamp(29px, 8.2vw, 44px); letter-spacing: .1em; } .screen-pair-address a { font-size: 1.03em; } .screen-pair-actions { gap: .25em .6em; } .screen-pair-management { gap: .2em .7em; } .host .screen-join-page { padding: 22px 13px; justify-content: flex-start; gap: 20px; font-size: 17px; } .screen-join-brand p { font-size: 1.2em; } .screen-join-panel { padding: 22px 20px; } .host .screen-join-panel h1 { font-size: 1.7em; } .screen-join-panel input { font-size: 30px; } }
+@media (max-height: 520px) { .screen-pair-dialog { font-size: 16px; max-height: calc(100dvh - 20px); padding-block: 15px; } .screen-pair-symbol .screen-tv-icon { width: 1.7em; height: 1.7em; } .screen-pair-code { font-size: 36px; } .host .screen-join-page { justify-content: flex-start; } }
+.screen-room-code-label { color: var(--ink-soft); font-size: .79em; margin-bottom: .35em; }
+.screen-pair-approval { border: 1px solid #c9ae84; border-radius: 12px; background: #fffaf0; padding: 1em; margin: .8em 0; }
+.screen-request-name { color: var(--pine); font: 400 clamp(27px, 3.8vw, 52px)/1.2 Display, Impact, sans-serif; overflow-wrap: anywhere; margin: .5em 0 .25em; }
+.screen-join-waiting { display: grid; gap: .55em; margin: 1em 0 .4em; color: var(--ink-soft); }
+.screen-join-waiting .screen-request-name { color: var(--pine); margin: .3em 0; }
+.screen-join-waiting .screen-pair-expiry { margin-top: .55em; }
+
+.extra-tv .lobby .games .game { cursor: default; }
+.extra-tv .lobby .games .game:active { transform: none; }
+.extra-tv .lobby .games .game:has(small) { opacity: .6; }
+.screen-in-game { position: fixed; top: .65em; left: 50%; transform: translateX(-50%); z-index: 10; display: flex; gap: .8em; align-items: center; padding: .5em .9em; border-radius: 12px; background: var(--cream); color: var(--ink); box-shadow: 0 5px 16px #2a151844; white-space: nowrap; }
+.screen-in-game b { color: var(--pine); }
+.screen-in-game button { font: 700 .9em Body, sans-serif; padding: .6em .8em; }
