@@ -347,6 +347,7 @@ main.slice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2.4
 .screen { flex: 1; width: 100%; max-width: 30em; margin: 0 auto; padding: calc(1.2em + env(safe-area-inset-top)) 1.1em 1.6em; display: flex; flex-direction: column; gap: 1.1em; }
 .centre, .join-form { justify-content: center; text-align: center; min-height: 80dvh; align-items: center; }
 .phone h1 { font-size: 2.3em; overflow-wrap: anywhere; }
+.phone h2.kicker { font: 400 1.13em/1.2 Display, sans-serif; }
 .phone .kicker { font-weight: 600; color: #F4CB6B; text-align: center; }
 .join-form .patch, .stack { width: 100%; display: grid; gap: .9em; text-align: left; }
 .join-form h1 { font-size: 2.1em; }
@@ -557,7 +558,7 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .home-hero h1 { font-size: clamp(2.4em, 6vw, 4.2em); }
 .home-hero .slogan { font-size: clamp(1.05em, 2.2vw, 1.35em); font-weight: 700; color: var(--gold); text-wrap: balance; }
 .home-sub { max-width: 38em; opacity: .92; font-size: 1.05em; }
-.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(17.5em, 1fr)); gap: 1.3em; }
+.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17.5em, 100%), 1fr)); gap: 1.3em; }
 .home-card { display: flex; flex-direction: column; justify-content: space-between; gap: 1.2em; }
 .home-card-head { display: flex; gap: 1em; align-items: flex-start; }
 .home-card-head .knit { width: 3.2em; height: 3.2em; object-fit: contain; flex: none; }
@@ -569,13 +570,14 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .home-error { text-align: center; background: var(--ink); color: #FF9A9A; border-radius: 12px; padding: .8em 1.2em; font-weight: 600; }
 .home-games { display: grid; gap: 1em; }
 .home-games h2 { text-align: center; font-size: 1.7em; color: var(--gold); }
+.home-picture-note { margin: -.25em auto .3em; font-weight: 600; text-align: center; text-wrap: balance; }
 .home-game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5em, 1fr)); gap: .85em; }
 .mini-game { display: flex; align-items: center; gap: .85em; padding: .9em 1em; }
 .mini-game .knit { width: 2.5em; height: 2.5em; object-fit: contain; flex: none; }
 .mini-game strong { display: block; font-size: 1.05em; margin-bottom: .15em; }
 .mini-game small { display: block; color: var(--ink-soft); font-size: .85em; line-height: 1.3; }
 
-/* Keep the room invitation compact beside all sixteen game tiles. */
+/* Keep the room invitation compact beside the game tiles. */
 .host .lobby .room-code { font-size: 2.1em; margin: .05em 0 .1em; }
 .host .lobby .room-label { margin: 0; }
 

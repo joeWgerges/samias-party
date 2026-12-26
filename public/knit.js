@@ -1,5 +1,14 @@
 // Pixel charts drawn as knit stitches. Each character is one stitch.
 const CHARTS = {
+  // Original picture games use their own multicolour knit motifs.
+  boat: ['.......r.......', '.......kww.....', '.......kwww....', '.......kwwww...', '.......kwwwww..', '.......k.......', '..s....k....s..', '.yyyyyyyyyyyyy.', '..bbbbbbbbbbb..', '...bbbbbbbbb...', 'iiii....iiii...', '....iiii....iii', 'iiii....iiii...'],
+  factory: ['......w......', '.....rrw.....', '....rrrrw....', '...rrrrrrw...', '...wwwwwww...', '...sskssks...', '...sssssss...', '...wwswwww...', '....wwwww....', '..ggyyggggg..', '.kkkkkkkkkkk.', '.y.ky.ky.ky..', '..kk..kk..kk.'],
+  hide: ['...y.....k...k.', '..ggg...kek.kek', '.ggggg..keekkek', '..ggg...eekkkee', '.ggggg..ewwkwwe', 'ggggggg.eiwkwie', '.ggggg..ewwwwwe', 'ggggggg..wwkww.', '..bbb....wwwww.', '..bbb.....rrr..', '..bbb.....ryr..'],
+  mashup: ['....yyyyy....', '..yykkkkkyy..', '.yyk.....kyy.', 'yyk.......kyy', 'yk...gg...kky', 'yk...gg...kky', 'kk...g....kkk', 'rkk..g.gg.kgg', 'rrk.gg.gg.kgg', 'rrk.gg....kgg', 'rrk.......kgg', '.r.........g.'],
+  snack: ['....yyyyy....', '..yyyyyyyy...', '.yyykkyyyy...', '.yyyykyyy....', 'yyyyyyyyyww..', 'yykyyyyyywww.', 'yyyyyykkyyyy.', '.yykkyyyyyyy.', '.yyyyyykkyy..', '..yyyyyyyy...', '.wwwwwwwwwww.', '..iiiiiiiii..'],
+  echo: ['..y.......y..', '...y.....y...', '....y...y....', '.....y.y.....', '..wwwwwwwww..', '.wkkkkkkkkkw.', '..rrrrrrrrr..', '..ryrrrrryr..', '..ryyrrryyr..', '..rryryryrr..', '..rrryyyrrr..', '..rrrryrrrr..', '..wwwwwwwww..'],
+  lonelyMitten: ['..rrr....ggg..', '.rrrrr..ggggg.', '.rrwrr..ggyyg.', '.rwwwr..ggygg.', '.rrwrrr.gggggg', '.rrrrrr.gggggg', '.rrrrrr.gggggg', '.rrrrr..ggggg.', '..rrr....ggg..', '.yyyyy..yyyyy.', '.yyyyy..yyyyy.'],
+  hunt: ['..yy.....yy..', '.ywwy...ywwy.', 'ywwwwy.ywwwwy', '.rrrrr.ggggg.', '.rwrrr.ggygg.', '.rrkrr.ggkgg.', '.rrkrr.ggkgg.', '.............', '.....yyy.....', '.....ywy.....', '.....ywy.....', '...yyywy.....', '..ywwwyy.....', '...yyyy......'],
   whisper: ['.#########.', '###########', '##wwwwwww##', '###########', '##wwwwwww##', '###########', '.#########.', '...##...yyy', '..##...yyy.', '......yyy..', '.....k.....'],
   clues: ['..#####....', '.#wwwww#...', '#ww###ww#..', '#wwww#ww#..', '#www#www#..', '#wwwwwww#..', '.#ww#ww#...', '..#####y...', '.......yy..', '........yy.', '.........yy'],
   husky: ['.kk.....kk.', 'kwek...kewk', 'keekkkkkkek', '.eekkkkkee.', '.ewwkkkwwe.', 'eewikwkiwee', '.ewwwwwwwe.', '..wwwkwww..', '..wwwrwww..', '...rrrrr...', '....ryr....'],

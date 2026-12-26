@@ -13,6 +13,8 @@ import { present } from './present.js';
 import { whispers } from './whispers.js';
 import { rescue } from './rescue.js';
 import { TRIVIA_BANKS, deal, clues } from './bible-games.js';
+import { pictureGames } from './picture-games.js';
+import { PICTURE_GAMES, isPictureGame } from './public/picture-catalog.js';
 import { MODES, findMode } from './public/modes.js';
 
 export const MAX_PLAYERS = 24;
@@ -48,6 +50,7 @@ export const GAMES = {
   whispers: { title: 'Christmas Whispers', min: 3 },
   rescue: { title: 'Save Santa!', min: 2 },
   clues: { title: 'Bible Clue Race', min: 2 },
+  ...Object.fromEntries(Object.entries(PICTURE_GAMES).map(([id, { title, min }]) => [id, { title, min }])),
 };
 
 const DICTIONARY = new Set([...readFileSync(new URL('./words5.txt', import.meta.url), 'utf8').trim().split('\n'), ...WORDLE_WORDS]);
@@ -237,6 +240,7 @@ export class Party {
   }
 
   lobby() {
+    this.pictureTotals = undefined;
     if (this.scene.type === 'whispers') this.whispersCleanup();
     this.go({ type: 'lobby' });
   }
@@ -244,6 +248,7 @@ export class Party {
   /** Buttons for the big screen and for the captain's phone. */
   controls() {
     const s = this.scene;
+    if (isPictureGame(s.type)) return this.pictureControls();
     if (s.type === 'whispers') return this.whispersControls();
     if (s.type === 'rescue') return this.rescueControls();
     if (s.type === 'clues') return this.clueControls();
@@ -305,6 +310,7 @@ export class Party {
     if (msg.do === 'reset') return this.reset();
     if (msg.do === 'begin') return this.begin(s.game, s.mode);
     if (msg.do === 'again') return this.begin(s.type, s.mode);
+    if (isPictureGame(s.type)) return this.pictureControl(msg);
     if (s.type === 'whispers') return this.whispersControl(msg);
     if (s.type === 'rescue') return this.rescueControl(msg);
     if (s.type === 'clues') return this.clueControl(msg);
@@ -316,6 +322,7 @@ export class Party {
 
   begin(game, mode) {
     if (this.online().length < GAMES[game].min) return this.lobby();
+    if (isPictureGame(game)) this.startPicture(game, mode);
     if (game === 'race') this.startRace();
     if (game === 'snow') this.startSnow();
     if (game === 'slice') this.startSlice();
@@ -371,6 +378,7 @@ export class Party {
   /** Move on when nobody connected is still being waited for. */
   checkWaiting() {
     const s = this.scene;
+    if (isPictureGame(s.type)) return this.pictureWaiting();
     const done = (ids, has) => {
       const here = ids.filter((id) => this.players.get(id)?.connected);
       return here.length > 0 && here.every(has);
@@ -393,6 +401,12 @@ export class Party {
     const player = this.players.get(id);
     const s = this.scene;
     if (!player || typeof msg.t !== 'string') return;
+    if (isPictureGame(s.type)) {
+      if (!player.connected) return;
+      if (msg.t === 'control' && id === this.captainId) return this.control(msg);
+      if (msg.t === 'picture') return this.pictureAct(id, msg);
+      return;
+    }
     if (s.type === 'whispers' && msg.t.startsWith('whisper')) return this.whispersAct(id, msg);
     if (s.type === 'rescue' && msg.t.startsWith('rescue')) return this.rescueAct(id, msg);
     switch (msg.t) {
@@ -854,6 +868,7 @@ export class Party {
     const s = this.scene;
     const base = { type: s.type, phase: s.phase, endsAt: s.endsAt, round: s.round, rounds: s.rounds };
     if (s.type === 'intro') return { ...base, game: s.game, mode: s.mode };
+    if (isPictureGame(s.type)) return this.pictureView(viewer, base);
     if (s.type === 'whispers') return this.whispersView(viewer, base);
     if (s.type === 'rescue') return this.rescueView(viewer, base);
     if (s.type === 'clues') return this.clueView(viewer, base);
@@ -978,4 +993,4 @@ export class Party {
   }
 }
 
-Object.assign(Party.prototype, snow, duel, tug, slice, flick, joes, present, whispers, rescue, clues);
+Object.assign(Party.prototype, snow, duel, tug, slice, flick, joes, present, whispers, rescue, clues, pictureGames);

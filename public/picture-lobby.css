@@ -1,0 +1,89 @@
+/* All 24 game choices stay visible alongside the invitation and scoreboard. */
+.host .lobby { grid-template: auto auto minmax(0, 1fr) / 16em minmax(0, 1fr); gap: 0.85em 1.05em; padding: 0.8em 1.4em 1.05em !important; }
+.host .lobby header { min-width: 0; }
+.host .lobby h1 { font-size: 1.85em; }
+.host .lobby .slogan { font-size: 0.92em; margin-top: 0.2em; }
+.host .lobby .join { padding: 1.05em 1.2em; gap: 0.15em; }
+.host .lobby .join svg { width: 100%; max-height: 15em; }
+.host .lobby .join .room-code { font-size: 2.45em; margin-block: 0.08em 0.12em; }
+.host .lobby .join h2 { font-size: 1.1em; margin: 0.35em 0 0; }
+.host .lobby .join .url { font-size: 0.78em; }
+.host .lobby .join .room-label { font-size: 0.72em; }
+.host .lobby .join .qr-wait { width: 10em; height: 10em; }
+.host .lobby .guests { padding: 0.9em 1.2em 0.8em; gap: 0.35em; }
+.host .lobby .guests-top { align-items: center; gap: 0.6em; flex: none; }
+.host .lobby .guests-top h2 { font-size: 1.1em; margin-bottom: 0.15em; }
+.host .lobby .crown { font-size: 0.68em; padding: 0.55em 0.75em; }
+.host .lobby .save-status { margin-right: 0; padding-top: 0; font-size: 0.67em; }
+.host .lobby .guests ul { gap: 0.22em 1em; font-size: 0.95em; }
+.host .lobby .guests ul:not(.many) .knit { width: 1.5em; height: 1.5em; }
+.host .lobby .guests ul.many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.12em 0.9em; font-size: 0.8em; align-content: start; flex: none; }
+.host .lobby .guests ul.many li { gap: 0.25em; line-height: 1.3; }
+.host .lobby .guests ul.many .person { gap: 0.35em; }
+.host .lobby .guests ul.many .knit { width: 1.25em; height: 1.25em; }
+.host .lobby .guests li b { font-size: 0.92em; }
+.host .lobby .admin { gap: 0.6em; font-size: 0.75em; padding-top: 0.2em; }
+.host .lobby .admin select { max-width: 14.5em; padding: 0.2em 0.4em; }
+.host .lobby .admin span { white-space: normal; }
+.host .lobby .games { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 0.5em; min-height: 0; }
+.host .lobby .games .game {
+  min-width: 0;
+  min-height: 0;
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 0.35em;
+  padding: 0.35em 0.45em;
+  border: 1px solid #fff4;
+  border-radius: 11px;
+  box-shadow: 0 3px 0 var(--wool-deep);
+}
+.host .lobby .games .game > span { min-width: 0; }
+.host .lobby .games .game .knit { width: 1.5em; height: 1.5em; flex: none; }
+.host .lobby .games .game strong { font-size: 0.74em; line-height: 1.18; text-wrap: balance; }
+.host .lobby .games .game small { font-size: 0.62em; margin-top: 0.25em; line-height: 1.2; }
+.host .lobby .games button.game:hover:not(:disabled) { background: #fff8e9; }
+.host .lobby .games button.game:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; z-index: 1; }
+.host .lobby .games button.game:disabled { opacity: 0.63; }
+@media (max-width: 1100px) {
+  .host .lobby { grid-template-columns: 13em minmax(0, 1fr); gap: 0.7em 0.8em; padding-inline: 1.05em !important; }
+  .host .lobby .join { padding-inline: 0.85em; }
+  .host .lobby .games .game { flex-direction: column; justify-content: center; text-align: center; gap: 0.2em; padding: 0.35em 0.3em; }
+  .host .lobby .games .game .knit { width: 1.5em; height: 1.5em; }
+  .host .lobby .games .game strong { font-size: 0.7em; line-height: 1.13; }
+  .host .lobby .guests ul.many { font-size: 0.78em; gap: 0.17em 0.6em; }
+  .host .lobby .admin { font-size: 0.69em; }
+}
+@media (max-height: 640px) {
+  .host .lobby { gap: 0.6em 0.9em; padding-block: 0.65em 0.8em !important; }
+  .host .lobby .guests { padding-block: 0.75em; gap: 0.2em; }
+  .host .lobby .guests-top h2 { font-size: 1em; }
+  .host .lobby .guests ul.many { font-size: 0.8em; row-gap: 0.12em; }
+  .host .lobby .games .game strong { font-size: 0.72em; }
+  .host .lobby .games .game small { font-size: 0.59em; }
+}
+/* A TV opened in a narrow portrait window remains fully usable by scrolling. */
+@media (max-width: 680px) and (orientation: portrait) {
+  .host:has(.lobby) { overflow: auto; }
+  .host:has(.lobby) .stage { min-height: 100dvh; height: auto; }
+  .host .lobby { grid-template-columns: 1fr; grid-template-rows: auto auto auto auto; padding: 1em !important; }
+  .host .lobby header { padding-right: 0 !important; padding-bottom: 4.5em; }
+  .host .lobby header > .screen-sharing,
+  .host .lobby header > .screen-display-badge { top: auto; bottom: 0; right: auto; left: 0; align-items: flex-start; }
+  .host .lobby .join { grid-row: auto; max-width: 21em; justify-self: center; width: 100%; }
+  .host .lobby .join svg { max-height: 12em; }
+  .host .lobby .guests { min-height: 14em; }
+  .host .lobby .guests ul,
+  .host .lobby .guests ul.many { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 0.8em; }
+  .host .lobby .games { grid-column: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(5.2em, auto); gap: 0.65em; }
+  .host .lobby .games .game .knit { width: 2em; height: 2em; }
+  .host .lobby .games .game strong { font-size: 0.8em; }
+  .host .lobby .admin { flex-wrap: wrap; font-size: 0.78em; }
+}
+
+/* Very short TV browser windows can scroll without squeezing the game choices. */
+@media (max-height: 520px) and (min-width: 681px) {
+  .host:has(.lobby) { overflow: auto; }
+  .host:has(.lobby) .stage { min-height: 100dvh; height: auto; }
+  .host .lobby { min-height: 40em; }
+}

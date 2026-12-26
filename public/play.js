@@ -1,3 +1,5 @@
+import { isPictureGame } from '/picture-catalog.js';
+import { pictureScene, PictureScreen } from '/picture-games.js';
 import { html, render, useState, useEffect, useRef } from '/vendor/preact.js';
 import { dressPage } from '/knit.js';
 import * as arena from '/arena-phone.js';
@@ -86,8 +88,15 @@ function Lobby({ view }) {
     <div class="badge"><${Knit} name=${view.me.motif} color="#F7ECD6" cls="hero" /><h1>${view.me.name}</h1>
       <p>${scored ? `${view.me.score} points, ${ordinal(place)} of ${view.players.length}` : 'You are in. Find your colour on the big screen.'}</p></div>
     ${view.me.captain
-      ? html`<section class="stack"><p class="kicker">You run the show. Pick a game</p>${view.games.map((g) => html`<button class="game" disabled=${!g.ready} onClick=${() => net.send({ t: 'control', do: 'start', game: g.id, sceneId: view.sceneId })}>
-          <${Knit} name=${RULES[g.id].icon} color="#8E1F2F" /><span><strong>${g.title}</strong><small>${g.ready ? RULES[g.id].blurb : `Needs ${g.min} players`}</small></span></button>`)}</section>`
+      ? [true, false].map(pictures => {
+          const group = view.games.filter(g => isPictureGame(g.id) === pictures);
+          if (!group.length) return null;
+          return html`<section class="stack" key=${String(pictures)}>
+            <h2 class="kicker">${pictures ? 'Play by picture' : 'More family games'}</h2>
+            ${group.map((g) => html`<button key=${g.id} class="game" data-game=${g.id} disabled=${!g.ready} onClick=${() => net.send({ t: 'control', do: 'start', game: g.id, sceneId: view.sceneId })}>
+              <${Knit} name=${RULES[g.id].icon} color="#8E1F2F" /><span><strong>${g.title}</strong><small>${g.ready ? RULES[g.id].blurb : `Needs ${g.min} players`}</small></span></button>`)}
+          </section>`;
+        })
       : html`<p class="kicker">${captain ? `${captain.name} is picking a game` : 'Waiting for a game'}</p>`}
   </main>`;
 }
@@ -429,6 +438,7 @@ function Finale({ view }) {
 
 function Screen({ view }) {
   const { type, phase, playing } = view.scene;
+  if (pictureScene(view.scene)) return html`<${PictureScreen} view=${view} phone=${true} send=${msg => net.send(msg)} />`;
   if (type === 'intro') return html`<${Intro} view=${view} />`;
   if (type === 'race') return phase === 'results' ? html`<${RaceResults} view=${view} />` : playing ? html`<${Hooves} view=${view} />` : html`<${SitOut} />`;
   if (type === 'impostor') return html`<${Impostor} view=${view} />`;
@@ -512,7 +522,7 @@ function App() {
   const running = (['snow', 'slice', 'flick', 'duel', 'tug'].includes(type) && phase !== 'results') || (type === 'race' && phase !== 'results') || (type === 'wordle' && phase === 'play' && view.scene.mine && !view.scene.mine.done) || (type === 'charades' && phase === 'act') || (type === 'sketch' && phase === 'draw') || (type === 'trivia' && phase === 'play' && view.scene.mine && !view.scene.mine.done);
   return html`<div class="shell">
     <${Screen} view=${view} key=${view.scene.type + (view.scene.phase === 'results')} />
-    ${view.controls.length > 0 && !running && html`<footer class="controls"><small>You run the show</small><div>${view.controls.map((c) => html`<button class=${c.quiet ? 'quiet' : 'primary'} onClick=${() => net.send({ t: 'control', do: c.do, sceneId: view.sceneId })}>${c.label}</button>`)}</div></footer>`}
+    ${view.controls.length > 0 && !running && html`<footer class="controls"><small>You run the show</small><div>${view.controls.map((c) => html`<button data-action=${c.do} class=${c.quiet ? 'quiet' : 'primary'} onClick=${() => net.send({ t: 'control', do: c.do, sceneId: view.sceneId })}>${c.label}</button>`)}</div></footer>`}
     ${!online && html`<div class="offline">Reconnecting</div>`}
   </div>`;
 }

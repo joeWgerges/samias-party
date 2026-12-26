@@ -2,7 +2,7 @@
 
 **Merry Christmas for all of you from Queena - Gracie - Valia - Joe**
 
-A multi-family Christmas party game website where **the TV is the game board** and **everyone's phone is the controller** — no app install required. Every family clicks **Start Big Screen**, gets their own private 4-letter Room Code and QR code, and plays 11 Christmas games together.
+[Start a party on the main TV](https://samiasparty.com/host) and share the four-letter room code. [Join on another TV](https://samiasparty.com/screen) or [play on a phone](https://samiasparty.com/join). The main TV approves extra screens and chooses one phone admin. Samia’s Party includes 24 games, with eight picture and sound games for kids who don’t read yet.
 
 ## Run Locally
 

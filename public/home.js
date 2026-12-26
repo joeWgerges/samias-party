@@ -132,6 +132,7 @@ function Home() {
 
       <section class="home-games">
         <h2>${GAME_LIST.length} Christmas Party Games Inside</h2>
+        <p class="home-picture-note">The first eight games use pictures and sounds so kids can play along without reading.</p>
         <ul class="home-game-grid">
           ${GAME_LIST.map(([id, g]) => html`<li key=${id} class="patch mini-game">
             <${Knit} name=${g.icon} color="#8E1F2F" />

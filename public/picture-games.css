@@ -1,0 +1,105 @@
+/* Shared framing for the picture games. The board between the title and
+   controls is a bounded viewport. Each game sizes its art inside that area. */
+.host .stage:has(> :is(.pg-tv, .pg-lesson, .pg-scores))::before { height: 3.25em; }
+.host .stage:has(> :is(.pg-tv, .pg-lesson, .pg-scores)) .sound { top: 0.55em; }
+.host .stage:has(> :is(.pg-tv, .pg-lesson, .pg-scores)) .controls { padding: 0.5em 2em 1.05em; }
+.host .stage:has(> :is(.pg-tv, .pg-lesson, .pg-scores)) .controls button { font-size: 0.99em; min-height: 2.85em; }
+.pg-tv,
+.pg-phone { position: relative; }
+.host .pg-tv { display: flex; flex-direction: column; padding: 1em 2.35em 0.6em; gap: 0.75em; }
+.pg-top { width: 100%; display: grid; align-items: center; grid-template-columns: 1fr 4fr 1fr; gap: 0.8em; }
+.pg-top h1 { text-align: center; }
+.host .pg-top h1 { font-size: 2.12em; }
+.pg-number {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.4em;
+  border-radius: 999px;
+  padding: 0.35em 0.85em 0.35em 0.55em;
+  background: var(--cream);
+  color: var(--ink);
+  font:
+    400 1.15em/1 Display,
+    sans-serif;
+}
+.pg-number span { color: var(--wool); font-size: 0.9em; }
+.pg-number .knit { height: 1.55em; width: 1.55em; object-fit: contain; }
+.pg-top .timer { justify-self: end; font-size: 1.35em; }
+.pg-tv .pg-body { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1; width: 100%; min-height: 0; place-items: center; container-type: size; }
+.phone .pg-phone { gap: 0.9em; padding: calc(0.9em + env(safe-area-inset-top)) 0.88em 1.25em; }
+.pg-phone .pg-top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5em; }
+.phone .pg-top h1 { font-size: clamp(16px, 4.7vw, 22px); line-height: 1.17; }
+.pg-phone .pg-top .timer { font-size: 0.98em; min-width: 2.55em; height: 2.55em; }
+.pg-phone .pg-number { font-size: 0.8em; gap: 0.23em; padding: 0.58em 0.6em; }
+.pg-phone .pg-number .knit { display: none; }
+.pg-phone .pg-body { flex: 1; width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.pg-wait { display: grid; gap: 1.5em; justify-items: center; text-align: center; }
+.pg-wait .knit { width: 5em; }
+.pg-curtain { position: absolute; inset: 0; z-index: 3; background: #450a18f0; display: grid; place-items: center; }
+.pg-curtain div { display: flex; align-items: center; gap: 0.6em; font: 400 2.4em/1.1 Display, sans-serif; }
+.pg-curtain span { padding: 0.4em; color: var(--ink); background: var(--gold); border-radius: 999px; font-size: 0.9em; }
+.pg-phone .pg-curtain { font-size: 0.75em; }
+[data-paused="yes"] .pg-body * { animation-play-state: paused !important; }
+.phone .shell:has(> .pg-phone) > .controls { padding: 0.55em 0.75em calc(0.65em + env(safe-area-inset-bottom)); }
+.phone .shell:has(> .pg-phone) > .controls small { display: none; }
+.phone .shell:has(> .pg-phone) > .controls button { min-height: 3.15em; font-size: 0.87em; }
+.phone .shell:has(> .pg-phone) > .controls button[data-action="next"] { flex-grow: 1.45; }
+.phone .shell:has(> .pg-phone) > .controls button[data-action="end"] { background: transparent; border: 1px solid #f7ecd650; }
+.host .pg-lesson { display: grid; grid-template: auto auto auto / minmax(0, 1.08fr) minmax(0, 1fr); column-gap: 2.45em; row-gap: 1em; align-content: center; align-items: center; padding: 1.4em 3.25em; }
+.pg-lesson-title { display: flex; align-items: center; gap: 0.75em; }
+.host .pg-lesson-title { grid-column: 2; justify-content: space-between; }
+.phone .pg-lesson-title { justify-content: center; }
+.host .pg-lesson h1 { font-size: 2.65em; line-height: 1.09; }
+.pg-speak { display: grid; place-items: center; flex: none; width: max(48px, 2.85em); aspect-ratio: 1; background: var(--cream); color: var(--pine); box-shadow: 0 3px 0 var(--wool-deep); border-radius: 50%; }
+.pg-speak svg { width: 58%; height: auto; }
+.pg-speak[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+.pg-sample { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 100%; min-width: 0; min-height: 0; }
+.host .pg-sample { grid-column: 1; grid-row: 1 / 4; height: min(45vh, 20em); }
+.host .pg-lesson .mode-picker { margin: 0; }
+.pg-lesson .steps { gap: 0.55em; line-height: 1.28; font-weight: 600; }
+.pg-lesson .steps li { gap: 0.2em; }
+.pg-lesson .steps li::before { font-size: 1em; }
+.pg-lesson .mode-picker button { align-content: center; min-height: 3.8em; }
+.pg-lesson .mode-waiting { text-align: left; }
+.phone .pg-lesson { padding: calc(1em + env(safe-area-inset-top)) 0.9em 1.2em; gap: 0.9em; justify-content: center; }
+.phone .pg-lesson h1 { text-align: center; font-size: clamp(22px, 6.8vw, 32px); }
+.phone .pg-sample { height: clamp(165px, 28dvh, 250px); }
+.phone .pg-lesson .pg-instructions { padding: 1.15em 1.25em; font-size: 0.9em; }
+.phone .pg-lesson .mode-picker { grid-auto-flow: column; }
+.phone .pg-lesson .mode-picker button { padding: 0.65em; }
+.phone .pg-lesson .mode-picker span { font-size: 0.8em; }
+.phone .pg-lesson .mode-waiting { text-align: center; }
+.host .pg-scores { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.35fr); gap: 2.6em; align-items: center; }
+.pg-medal { text-align: center; display: grid; justify-items: center; gap: 0.8em; }
+.pg-medal .knit { width: min(11em, 21vh); height: min(11em, 21vh); object-fit: contain; }
+.pg-medal p { font-size: 1.2em; font-weight: 700; color: var(--gold); }
+.host .pg-medal h1 { font-size: 2.8em; overflow-wrap: anywhere; }
+.pg-board ol { display: grid; gap: 0.45em 1.65em; font-size: 1.2em; }
+.pg-board li { display: grid; grid-template-columns: 1.3em minmax(0, 1fr) auto; align-items: center; gap: 0.5em; }
+.pg-board li > span:first-child { font: 400 0.88em/1 Display, sans-serif; color: var(--wool); text-align: center; }
+.pg-board b { color: var(--pine); font-variant-numeric: tabular-nums; }
+.host .pg-board ol.pg-wide { font-size: 0.98em; }
+.host .pg-scores:has(.pg-long) { grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 2em; padding-inline: 2em; }
+.host .pg-board ol.pg-long { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 0.91em; gap: 0.32em 1.4em; }
+.phone .pg-scores { gap: 1.15em; justify-content: center; }
+.phone .pg-medal { gap: 0.5em; }
+.phone .pg-medal h1 { font-size: 1.85em; }
+.phone .pg-medal .knit { width: 4.5em; height: 4.5em; }
+.phone .pg-medal p { font-size: 1em; }
+.phone .pg-board { padding: 1.25em 1.1em; }
+.phone .pg-board h2 { font-size: 1.12em; margin: 0 0 0.7em; }
+.phone .pg-board ol { font-size: 1em; }
+.phone .pg-board .pg-mine { background: #f3d986; border-radius: 0.45em; padding: 0.35em 0.2em; }
+@media (max-aspect-ratio: 5/4) {
+  .host .pg-lesson { column-gap: 1.35em; padding-inline: 2em; }
+  .host .pg-lesson h1 { font-size: 2.2em; }
+}
+@media (max-height: 620px) {
+  .host .pg-lesson { row-gap: 0.6em; }
+  .host .pg-lesson h1 { font-size: 2.1em; }
+  .host .pg-lesson .pg-instructions { padding-block: 1.05em; font-size: 0.94em; }
+  .host .pg-board ol.pg-long { gap: 0.18em 1.4em; font-size: 0.84em; }
+  .phone .pg-lesson { gap: 0.68em; }
+  .phone .pg-lesson .pg-instructions { font-size: 0.82em; }
+}

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isPictureGame } from './public/picture-catalog.js';
 import { GAMES } from './game.js';
 import { dashboardHistory, RETENTION_DAYS, RETENTION_MS } from './dashboard-history.js';
 
@@ -23,6 +24,7 @@ function phaseOf(scene) {
 // A latecomer waiting for the next round isn't playing yet. Count participants
 // once per room, even when two devices hand off the same seat.
 function inRound(scene, id) {
+  if (isPictureGame(scene.type)) return scene.roster.includes(id);
   switch (scene.type) {
     case 'race': return scene.runners.has(id);
     case 'snow': return scene.fighters.has(id);

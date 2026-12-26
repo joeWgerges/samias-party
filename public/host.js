@@ -1,3 +1,5 @@
+import { unlockCues } from '/picture-audio.js';
+import { pictureScene, PictureScreen } from '/picture-games.js';
 import { html, render, useState, useEffect, useRef } from '/vendor/preact.js';
 import { dressPage, knit, knitCanvas } from '/knit.js';
 import { BRAND_TITLE, BRAND_SLOGAN, apiUrl, roomFromLocation, savedHost, rememberHost, forgetHost, connect, syncClock, useSeconds, Timer, Knit, Person, Steps, ModePicker, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
@@ -41,7 +43,7 @@ function setTVActive(active) {
 function Controls({ view }) {
   if (!view.controls.length) return null;
   return html`<footer class="controls">
-    ${view.controls.map((c, i) => html`<button aria-label=${c.label} class=${c.quiet ? 'quiet' : 'primary'} onClick=${() => net.send({ t: 'control', do: c.do, sceneId: view.sceneId })}>${c.label}${i === 0 && !c.quiet ? html`<kbd>space</kbd>` : ''}</button>`)}
+    ${view.controls.map((c, i) => html`<button data-action=${c.do} aria-label=${c.label} class=${c.quiet ? 'quiet' : 'primary'} onClick=${() => net.send({ t: 'control', do: c.do, sceneId: view.sceneId })}>${c.label}${i === 0 && !c.quiet ? html`<kbd>space</kbd>` : ''}</button>`)}
   </footer>`;
 }
 
@@ -105,8 +107,8 @@ function Lobby({ view, onLeave }) {
     <nav class="games">
       ${view.games.map((g) => {
         const label = html`<${Knit} name=${RULES[g.id].icon} color="#8E1F2F" /><span><strong>${g.title}</strong>${!g.ready && html`<small>Needs ${g.min} players</small>`}</span>`;
-        return view.screenOnly ? html`<div class="game" key=${g.id}>${label}</div>`
-          : html`<button class="game" key=${g.id} disabled=${!g.ready} onClick=${() => net.send({ t: 'control', do: 'start', game: g.id, sceneId: view.sceneId })}>${label}</button>`;
+        return view.screenOnly ? html`<div class="game" data-game=${g.id} key=${g.id}>${label}</div>`
+          : html`<button class="game" data-game=${g.id} key=${g.id} disabled=${!g.ready} onClick=${() => net.send({ t: 'control', do: 'start', game: g.id, sceneId: view.sceneId })}>${label}</button>`;
       })}
     </nav>
   </main>`;
@@ -338,6 +340,7 @@ function Finale({ view }) {
 function Screen({ view, sound, onLeave }) {
   const { type, phase } = view.scene;
   const send = view.screenOnly ? () => {} : msg => net.send(msg);
+  if (pictureScene(view.scene)) return html`<${PictureScreen} view=${view} send=${send} sound=${sound} />`;
   if (type === 'whispers') return html`<${WhispersTV} view=${view} sound=${sound} send=${send} />`;
   if (type === 'clues') return html`<${ClueTV} view=${view} sound=${sound} />`;
   if (type === 'rescue') return html`<${RescueTV} view=${view} sound=${sound} send=${send} />`;
@@ -436,7 +439,11 @@ function App() {
       if (urlKey) history.replaceState(null, '', `/host/${code}`);
       connectHost(code, key);
     }
-    const unlock = () => { keepTVAwake(); unlockSound().then(() => setSound(soundOn())); };
+    const unlock = () => {
+      keepTVAwake();
+      unlockCues();
+      unlockSound().then(() => setSound(soundOn())).catch(() => setSound(false));
+    };
     addEventListener('pointerdown', unlock);
     const onKey = (e) => {
       unlock();
@@ -575,7 +582,11 @@ function ExtraTV() {
     let seat;
     try { seat = JSON.parse(sessionStorage.getItem(SCREEN_SEAT)); } catch { /* no saved screen */ }
     if (seat?.code && seat.token && (!initialCode || seat.code === initialCode)) join(seat.code, seat.token);
-    const unlock = () => { keepTVAwake(); unlockSound().then(() => setSound(soundOn())); };
+    const unlock = () => {
+      keepTVAwake();
+      unlockCues();
+      unlockSound().then(() => setSound(soundOn())).catch(() => setSound(false));
+    };
     addEventListener('pointerdown', unlock);
     addEventListener('keydown', unlock);
     document.addEventListener('visibilitychange', keepTVAwake);

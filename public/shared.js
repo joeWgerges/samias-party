@@ -1,5 +1,6 @@
 import { html, useState, useEffect } from '/vendor/preact.js';
 import { knit } from '/knit.js';
+import { PICTURE_GAMES } from '/picture-catalog.js';
 import { MODES, findMode } from '/modes.js';
 
 export const BRAND_TITLE = "Samia's Party";
@@ -50,6 +51,7 @@ export function forgetHost(code) {
 }
 
 export const RULES = {
+  ...PICTURE_GAMES,
   clues: {
     title: 'Bible Clue Race', icon: 'clues', blurb: 'Guess a person or place from three Bible clues.',
     steps: ['Six mysteries. A new hint appears every 8 seconds.', 'Tap one answer per mystery. A wrong guess earns zero, so wait for another hint if you need it.', 'First correct gets 300 points, then 200, 150 and 100. Add 50 on hint one or 25 on hint two.'],

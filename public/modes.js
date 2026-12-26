@@ -1,6 +1,12 @@
+import { PICTURE_GAMES } from './picture-catalog.js';
+
 // Ordered by default choice. This small list is shared with the server so that
 // only the choices actually offered on the setup screen can start a game.
 export const MODES = {
+  ...Object.fromEntries(Object.entries(PICTURE_GAMES).map(([id, game]) => [id, [
+    { id: 'family', title: 'Family', description: game.family },
+    { id: 'kids', title: 'Kids', description: game.kids },
+  ]])),
   whispers: [
     { id: 'classic', title: 'Family Classic', description: 'Family, Christmas and Egyptian stories' },
     { id: 'little', title: 'Little Joes', description: 'Easy ideas, bigger tools and extra time' },
