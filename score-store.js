@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { createClient } from '@redis/client';
+import { isDeepStrictEqual } from 'node:util';
 
 // An instance of the web server can disappear between games. One small record
 // per party lives outside it. Never serialize the scene, drawings or answers.
@@ -20,6 +21,14 @@ export function scoreCodec(secret, scope) {
       return JSON.parse(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString());
     },
   };
+}
+
+// A disconnect on the retiring instance can refresh a room's expiry after
+// startup. Rebase only when the roster, host, seats and score data match.
+export function sameScoreData(previous, current) {
+  const { at: previousAt, activeAt: previousActivity, ...before } = previous;
+  const { at: currentAt, activeAt: currentActivity, ...after } = current;
+  return isDeepStrictEqual(before, after);
 }
 
 // A delayed write from an old deploy must never replace a more recent score.
@@ -71,7 +80,7 @@ export async function connectStore(url) {
 
 // Coalesce fast changes while a previous save is in flight. Comparing the
 // snapshot without its timestamp avoids a write on every game or drawing tick.
-export function trackScores({ store, key, getState, initial = null, ttl = 0, encode = JSON.stringify, onStatus = () => {} }) {
+export function trackScores({ store, key, getState, initial = null, ttl = 0, encode = JSON.stringify, decode, onStatus = () => {} }) {
   let saved = initial;
   let latest = initial;
   let lastState = initial ? JSON.stringify(getState()) : null;
@@ -93,11 +102,18 @@ export function trackScores({ store, key, getState, initial = null, ttl = 0, enc
         // Confirm that exact value before moving to a more recent score.
         const target = pending ??= latest;
         if (!await store.write(key, saved, target, ttl)) {
-          // A newer process owns this room now. Never overwrite its progress.
-          closed = true;
-          update('conflict');
-          console.error('Score storage changed in another instance. Skipped stale save.');
-          return;
+          const current = saved && decode && await store.read(key);
+          if (!current || !sameScoreData(decode(saved), decode(current))) {
+            // Different scores, removals and resets must never be overwritten.
+            closed = true;
+            update('conflict');
+            console.error('Score storage changed in another instance. Skipped stale save.');
+            return;
+          }
+          // The second write is conditional too. If a third writer wins, the
+          // normal retry path will repeat the comparison against the new value.
+          saved = current;
+          if (!await store.write(key, current, target, ttl)) throw Error('Concurrent room activity');
         }
         saved = target;
         pending = null;

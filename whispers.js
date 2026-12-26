@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { shuffle } from './util.js';
 import { suggestions } from './whispers-prompts.js';
 import { addInk, INKS, PAPER } from './public/ink.js';
-import { WHISPERS_MODES, WHISPERS_AWARDS, WHISPERS_REACTIONS } from './public/whispers-rules.js';
+import { WHISPERS_MODES, WHISPER_POINTS, WHISPERS_REACTIONS } from './public/whispers-rules.js';
 
 const PLAY = ['author', 'draw', 'guess'];
 const cleanText = (text) => typeof text === 'string' ? text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '';
@@ -59,7 +59,7 @@ export const whispers = {
     chain.steps.push({ id: draft.entryId, player: id, type: draw ? 'draw' : 'text', text: draw ? undefined : text, art,
       automatic, submitted: !automatic, blank });
     draft.done = true;
-    if (!automatic && s.phase !== 'author') this.whisperGain(id, 50);
+    if (!automatic && s.phase !== 'author') this.whisperGain(id, WHISPER_POINTS);
   },
 
   whisperStageEnd() {
@@ -77,7 +77,12 @@ export const whispers = {
       if (here.length && here.every((id) => s.assignments.get(id).done)) this.whisperStageEnd();
     } else if (s.phase === 'vote') {
       const here = s.roster.filter((id) => this.players.get(id)?.connected);
-      if (here.length && here.every((id) => s.ballotsDone.has(id))) this.whisperVoteResults();
+      // A removed entry is no longer a valid pick. Let its voters choose again.
+      const options = this.whisperEntries();
+      for (const [voter, target] of s.ballots) {
+        if (!this.players.has(voter) || (target !== null && !options.some(e => e.id === target))) s.ballots.delete(voter);
+      }
+      if (options.length < 2 || (here.length && here.every(id => s.ballots.has(id)))) this.whisperVoteResults();
     }
   },
 
@@ -125,10 +130,14 @@ export const whispers = {
     const s = this.scene, end = { do: 'end', label: 'End game', quiet: true };
     if (PLAY.includes(s.phase) || s.phase === 'vote') return [
       { do: s.paused ? 'resume' : 'pause', label: s.paused ? 'Resume timer' : 'Pause timer' },
-      ...(s.phase === 'vote' ? [{ do: 'finishVote', label: 'Finish voting', quiet: true }] : []), end];
+      ...(s.phase === 'vote' ? [{ do: 'finishVote', label: 'Show scores', quiet: true }] : []), end];
     if (s.phase === 'reveal') {
       const complete = s.revealIndex === s.steps - 1, last = s.storyIndex === s.chains.length - 1;
-      return [{ do: complete && last ? 'vote' : 'next', label: complete && last ? 'Vote for favorites' : complete ? 'Next story' : 'Next reveal' },
+      if (complete && last) {
+        if (this.whisperEntries().length < 2) return [{ do: 'vote', label: 'Show scores' }, end];
+        return [{ do: 'vote', label: 'Vote for funniest story' }, { do: 'skipVote', label: 'Skip voting', quiet: true }, end];
+      }
+      return [{ do: 'next', label: complete ? 'Next story' : 'Next reveal' },
         ...(!complete ? [{ do: 'fast', label: 'Show whole story', quiet: true }] : []), end];
     }
     return [{ do: 'again', label: 'Play again' }, { do: 'end', label: 'Pick another game', quiet: true }];
@@ -147,69 +156,65 @@ export const whispers = {
       this.go(s.revealIndex < s.steps - 1 ? { ...s, revealIndex: s.revealIndex + 1 }
         : { ...s, storyIndex: s.storyIndex + 1, revealIndex: 0 });
     } else if (msg.do === 'vote') this.whisperVoteStart();
-    else if (msg.do === 'finishVote') this.whisperVoteResults();
+    else if (msg.do === 'skipVote' || msg.do === 'finishVote') this.whisperVoteResults();
   },
 
-  whisperCandidates() {
-    const s = this.scene;
-    return WHISPERS_AWARDS.map((category) => {
-      const candidates = [];
-      for (const chain of s.chains) {
-        if (category.kind === 'story') {
-          if (chain.steps[0].submitted && this.players.has(chain.owner)) candidates.push({ id: chain.id, owner: chain.owner,
-            original: chain.steps[0].text, final: chain.steps.at(-1).text });
-        } else chain.steps.forEach((e, index) => {
-          if (!e.submitted || e.blank || (category.kind === 'drawing' ? e.type !== 'draw' : e.type !== 'text' || !index)) return;
-          candidates.push({ id: e.id, owner: e.player, text: e.text, art: e.art,
-            ...(category.kind === 'guess' ? { sourceArt: chain.steps[index - 1].art } : {}) });
-        });
-      }
-      return { ...category, candidates: shuffle(candidates) };
+  // The number matches the story the family just watched, even if a story
+  // written by the app or the voter's own story is omitted from the phone.
+  whisperEntries() {
+    return this.scene.chains.flatMap(({ id, owner, steps }, index) => {
+      if (!steps[0]?.submitted || !this.players.has(owner)) return [];
+      const art = steps.find(step => step.type === 'draw' && !step.blank)?.art;
+      return [{ id, owner, number: index + 1, art, original: steps[0].text, final: steps.at(-1).text }];
     });
   },
 
   whisperVoteStart() {
-    // Allow more browsing time when there are many drawings to compare.
-    const votingMs = 60_000 + Math.max(0, this.scene.roster.length - 6) * 5_000;
-    this.go({ ...this.scene, phase: 'vote', categories: this.whisperCandidates(), ballots: new Map(), ballotsDone: new Set(), paused: false }, votingMs, () => this.whisperVoteResults());
+    const s = this.scene;
+    if (this.whisperEntries().length < 2) return this.whisperVoteResults();
+    const votingMs = Math.min(60_000, 30_000 + Math.max(0, s.roster.length - 6) * 2_000);
+    this.go({ ...s, phase: 'vote', ballots: new Map(), paused: false }, votingMs, () => this.whisperVoteResults());
     this.whispersWaiting();
   },
 
   whisperBallot(id, msg) {
     const s = this.scene;
-    if (s.ballotsDone.has(id)) return;
+    if (msg.t !== 'whisperVote' || s.ballots.has(id)) return;
     if (!s.paused && Date.now() >= s.endsAt) return this.whisperVoteResults();
-    const ballot = s.ballots.get(id) ?? {};
-    if (msg.t === 'whisperVote') {
-      const category = s.categories.find((c) => c.key === msg.category);
-      if (!category || Object.hasOwn(ballot, category.key)) return;
-      const target = category.candidates.find((c) => c.id === msg.target);
-      if (msg.target !== null && (!target || target.owner === id || !this.players.has(target.owner))) return;
-      ballot[category.key] = msg.target;
-      s.ballots.set(id, ballot);
-      // A single vote is private. Only the voter needs the updated ballot.
-      return { t: 'view', view: this.view(id) };
-    } else if (msg.t === 'whisperBallotDone') {
-      if (!s.categories.every((c) => Object.hasOwn(ballot, c.key))) return;
-      s.ballotsDone.add(id);
-    } else return;
-    this.whispersWaiting(); this.changed();
+    if (msg.target !== null && !this.whisperEntries().some(e => e.id === msg.target && e.owner !== id)) return;
+    // A vote or a skip is final in one tap. Only this voter sees the choice.
+    s.ballots.set(id, msg.target);
+    this.whispersWaiting();
+    this.changed();
   },
 
   whisperVoteResults() {
     const s = this.scene;
-    if (s.type !== 'whispers' || s.phase !== 'vote') return;
-    const awards = s.categories.map((category) => {
-      const counts = new Map(category.candidates.filter((c) => this.players.has(c.owner)).map((c) => [c.id, 0]));
-      for (const [id, ballot] of s.ballots) if (this.players.has(id) && counts.has(ballot[category.key])) counts.set(ballot[category.key], counts.get(ballot[category.key]) + 1);
-      const votes = Math.max(0, ...counts.values());
-      const targets = votes ? category.candidates.filter((c) => counts.get(c.id) === votes).map((c) => c.id) : [];
-      const ids = [...new Set(category.candidates.filter((c) => targets.includes(c.id) && this.players.has(c.owner)).map((c) => c.owner))];
-      ids.forEach((id) => this.whisperGain(id, category.points));
-      return { key: category.key, title: category.title, points: category.points, targets, ids, votes };
+    if (s.type !== 'whispers' || !['reveal', 'vote'].includes(s.phase)) return;
+    const entries = this.whisperEntries();
+    const counts = new Map(entries.map(e => [e.id, 0]));
+    let voteCount = 0;
+    for (const [voter, target] of s.ballots ?? []) {
+      if (!this.players.has(voter) || !counts.has(target)) continue;
+      counts.set(target, counts.get(target) + 1);
+      voteCount++;
+    }
+    const most = Math.max(0, ...counts.values());
+    const topStories = most ? entries.filter(e => counts.get(e.id) === most).map(e => e.id) : [];
+    const byOwner = new Map(entries.map(e => [e.owner, counts.get(e.id)]));
+    const ranking = [];
+    for (const [id, base] of s.records) {
+      if (!this.players.has(id)) continue;
+      const votes = byOwner.get(id) ?? 0;
+      const bonus = votes * WHISPER_POINTS;
+      if (bonus) this.whisperGain(id, bonus);
+      ranking.push({ id, base, votes, bonus, points: base + bonus });
+    }
+    ranking.sort((a, b) => b.points - a.points);
+    ranking.forEach((row, i) => {
+      row.rank = i && row.points === ranking[i - 1].points ? ranking[i - 1].rank : i + 1;
     });
-    const ranking = [...s.records].filter(([id]) => this.players.has(id)).map(([id, points]) => ({ id, points })).sort((a,b) => b.points - a.points);
-    this.go({ ...s, phase: 'results', paused: false, awards, ranking });
+    this.go({ ...s, phase: 'results', paused: false, ballots: undefined, ranking, topStories, voteCount });
   },
 
   whispersView(viewer, base) {
@@ -233,17 +238,21 @@ export const whispers = {
       out.memories = s.chains.slice(0, s.storyIndex + (out.storyComplete ? 1 : 0)).map((c) => storyView(c));
       out.reactions = s.reactions.filter((r) => this.players.has(r.id) && Date.now() - r.at < 4500);
     } else {
+      out.votePoints = WHISPER_POINTS;
       if (s.phase === 'vote') {
-        out.categories = s.categories.map(({ candidates, ...category }) => ({ ...category,
-          candidates: candidates.map(({ owner, ...candidate }) => ({ ...candidate, eligible: owner !== viewer && this.players.has(owner) })) }));
-        out.myVotes = s.ballots.get(viewer) ?? {};
-        out.ballotDone = s.ballotsDone.has(viewer);
-        out.voted = [...s.ballotsDone].filter((id) => this.players.get(id)?.connected).length;
-        out.voters = s.roster.filter((id) => this.players.get(id)?.connected).length;
+        out.entries = this.whisperEntries().filter(e => e.owner !== viewer).map(({ owner, ...entry }) => entry);
+        if (out.playing) {
+          out.ballotDone = s.ballots.has(viewer);
+          if (out.ballotDone) out.myVote = s.ballots.get(viewer);
+        }
+        const here = s.roster.filter(id => this.players.get(id)?.connected);
+        out.voted = here.filter(id => s.ballots.has(id)).length;
+        out.voters = here.length;
       } else {
-        out.memories = s.chains.map((c) => storyView(c));
-        out.awards = s.awards;
+        out.memories = s.chains.map(c => storyView(c));
         out.ranking = s.ranking;
+        out.topStories = s.topStories;
+        out.voteCount = s.voteCount;
       }
     }
     return out;

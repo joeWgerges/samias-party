@@ -212,7 +212,7 @@ function openRoom({ code, appUrl, hostDigest, activeAt, party: saved }, initial 
   if (store) {
     room.scores = trackScores({
       store, key: prefix + code, initial, ttl: EMPTY_ROOM_TTL_MS,
-      encode: roomCodec(code).encode,
+      ...roomCodec(code),
       getState() {
         const { at, ...party } = room.party.snapshot();
         return { code, hostDigest, appUrl, activeAt: room.activeAt, party };

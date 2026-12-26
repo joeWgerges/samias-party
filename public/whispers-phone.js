@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useLayoutEffect, useRef } from '/vendor/preact.js';
-import { useSeconds, Knit, byId, list, normalizeRoom } from '/shared.js';
+import { useSeconds, Knit, byId, ordinal, normalizeRoom } from '/shared.js';
 import { SHEET, PAPER, INKS, INK_NAMES, SIZES, inkStroke } from '/ink.js';
 import { WHISPERS_REACTIONS } from '/whispers-rules.js';
 import { AnimatedDrawing, MemoryButton, whisperArtUrl } from '/whispers-memory.js';
@@ -162,43 +162,67 @@ function Reveal({ view, send }) {
 }
 
 function Voting({ view, send }) {
-  const s=view.scene,categories=s.categories??[];
-  const [selected,setSelected]=useState(0);
-  const category=categories[Math.min(selected,categories.length-1)];
-  const votes=s.myVotes??{};
-  const voted = !!category && Object.hasOwn(votes,category.key);
-  useLayoutEffect(() => {
-    window.scrollTo(0, 0);
-    const tab = document.querySelector('.whisper-vote-tabs [aria-pressed=true]');
-    if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft;
-  }, [selected,voted]);
-  if(s.ballotDone)return html`<${Wait} s=${{...s,completed:s.voted,count:s.voters}} title="Your votes are in!" />`;
-  if(!category)return html`<${Wait} s=${s} title="The votes are being counted" />`;
-  const next=categories.findIndex((c)=>!Object.hasOwn(votes,c.key));
-  const eligible=category.candidates.filter((c)=>c.eligible && (!voted || votes[category.key]===c.id));
-  return html`<main class="screen whisper-phone"><header><h1>Family favorites</h1><${Clock} s=${s} /></header><p>Vote privately for each award. Your own entries are left out.</p>
-    <nav class="whisper-vote-tabs" aria-label="Award categories">${categories.map((c,i)=>html`<button type="button" key=${c.key} aria-pressed=${selected===i} onClick=${()=>setSelected(i)}>${Object.prototype.hasOwnProperty.call(votes,c.key)?'✓ ':''}${c.title}</button>`)}</nav>
-    <h2>${category.title}</h2>${!voted && !eligible.length&&html`<p>No other entries for this award. You can skip it.</p>`}<div class="whisper-vote-list" key=${category.key}>${eligible.map((candidate,i)=>html`<button type="button" key=${candidate.id} aria-label=${`Vote for entry ${i+1}`} disabled=${voted} aria-pressed=${votes[category.key]===candidate.id} onClick=${()=>send({t:'whisperVote',sceneId:view.sceneId,category:category.key,target:candidate.id})}>
-      ${candidate.art&&html`<img class="whisper-art" src=${whisperArtUrl(candidate.art, view.roomCode)} alt=${`Entry ${i+1}`} />`}
-      ${candidate.sourceArt&&html`<img class="whisper-art" src=${whisperArtUrl(candidate.sourceArt, view.roomCode)} alt="The picture being guessed" />`}
-      ${candidate.text&&html`<p>${candidate.text}</p>`}
-      ${candidate.original&&html`<p>Started with “${candidate.original}”</p>`}
-      ${candidate.final&&html`<p>Ended with “${candidate.final}”</p>`}
-      <small>${votes[category.key]===candidate.id?'✓ Your vote':`Entry ${i+1}`}</small>
-    </button>`)}</div>
-    ${!voted && html`<button class="quiet" onClick=${()=>send({t:'whisperVote',sceneId:view.sceneId,category:category.key,target:null})}>Skip this award</button>`}
-    ${voted && !eligible.length && html`<p>You skipped this award.</p>`}
-    ${voted && next >= 0 && html`<button class="secondary" onClick=${()=>setSelected(next)}>Next award</button>`}
-    <button class="primary" disabled=${next >= 0} onClick=${()=>send({t:'whisperBallotDone',sceneId:view.sceneId})}>Submit my votes</button>
+  const s = view.scene;
+  const entries = s.entries ?? [];
+  if (s.ballotDone) return html`<main class="screen whisper-phone whisper-vote-saved">
+    <${Knit} name="heart" color="#F7ECD6" />
+    <h1>${s.myVote == null ? 'Vote skipped' : 'Vote saved'}</h1>
+    <p>${s.myVote == null ? 'You’re all set. The family is finishing.' : 'Your favorite is in. Let’s see what the family picked!'}</p>
+    <p class="kicker">${s.voted ?? 0} of ${s.voters ?? 0} ready</p><${Clock} s=${s} />
+  </main>`;
+  const vote = (target) => send({ t: 'whisperVote', sceneId: view.sceneId, target });
+  return html`<main class="screen whisper-phone whisper-vote">
+    <header><h1>Which story was funniest?</h1><${Clock} s=${s} /></header>
+    <p class="whisper-vote-instructions">${entries.length > 6 ? 'Tap the story number you liked on TV.' : 'Tap one story to vote.'} Your own story is left out.</p>
+    <button class="quiet whisper-skip-vote" onClick=${() => vote(null)}>Skip vote</button>
+    ${!entries.length && html`<section class="patch">No other stories to vote for this time. Tap Skip vote to continue.</section>`}
+    <div class=${`whisper-vote-list ${entries.length > 6 ? 'whisper-quick-grid' : ''}`}>${entries.map((entry, index) => {
+      const number = entry.number ?? index + 1;
+      return html`<button type="button" key=${entry.id} aria-label=${`Vote for story ${number}`} onClick=${() => vote(entry.id)}>
+        ${entry.art && html`<img class="whisper-story-thumb" src=${whisperArtUrl(entry.art, view.roomCode)} alt=${`Drawing from story ${number}`} loading="lazy" />`}
+        <span class="whisper-story-copy"><strong>Story ${number}</strong>
+          <span class="whisper-story-original"><small>Started with</small>${entry.original || 'A Christmas mystery'}</span>
+          <span class="whisper-story-final"><small>Ended with</small>${entry.final || 'A Christmas mystery'}</span>
+        </span>
+      </button>`;
+    })}</div>
   </main>`;
 }
+function Memories({ view }) {
+  const s = view.scene, memories = s.memories ?? [];
+  const [selectedId, setSelectedId] = useState(() => memories.find((story) => story.owner === view.me.id)?.id ?? memories[0]?.id ?? '');
+  if (!memories.length) return null;
+  const story = memories.find((entry) => entry.id === selectedId) ?? memories[0];
+  const selectedNumber = memories.findIndex((entry) => entry.id === story.id) + 1;
+  const who = byId(view);
+  return html`<section class="whisper-memory-picker">
+    <h2>Save a family memory</h2>
+    <label for="whisper-memory-select">Choose a story</label>
+    <select id="whisper-memory-select" value=${story.id} onChange=${(event) => setSelectedId(event.target.value)}>
+      ${memories.map((entry, index) => html`<option key=${entry.id} value=${entry.id}>Story ${index + 1} · ${who(entry.owner).name}</option>`)}
+    </select>
+    <p class="whisper-help">Story ${selectedNumber} includes every sentence and drawing.</p>
+    <${MemoryButton} room=${view.roomCode} key=${story.id} story=${story} players=${view.players} date=${s.date} />
+  </section>`;
+}
 function Results({ view }) {
-  const s=view.scene,who=byId(view),mine=s.ranking?.find((r)=>r.id===view.me.id);
-  return html`<main class="screen whisper-phone"><p class="kicker">Christmas Whispers</p><h1>${mine?`+${mine.points} points`:'Family memories'}</h1>
-    <ul class="patch whisper-awards">${(s.awards??[]).map((award)=>html`<li key=${award.key}><strong>${award.title}</strong><p>${award.ids?.length?list(award.ids.map((id)=>who(id).name)):'No votes this time'}</p></li>`)}</ul>
-    <h2>Save the memories</h2>${s.memories.map((story) => html`<section class="whisper-souvenir" key=${story.id}>
-      <p>${who(story.owner).name}’s story</p><${MemoryButton} room=${view.roomCode} story=${story} players=${view.players} date=${s.date} />
-    </section>`)}
+  const s = view.scene;
+  const ranking = s.ranking ?? [];
+  const mine = ranking.find((row) => row.id === view.me.id);
+  const shared = mine && ranking.filter((row) => row.rank === mine.rank).length > 1;
+  const rank = !mine ? 'Family memories' : shared ? `Tied for ${ordinal(mine.rank)}` : `${ordinal(mine.rank)} place`;
+  const turns = mine ? Math.round((mine.base ?? 0) / (s.votePoints ?? 50)) : 0;
+  return html`<main class="screen whisper-phone whisper-results">
+    <p class="kicker">Christmas Whispers · Final scores</p>
+    <section class="patch whisper-my-result">
+      <h1 class="whisper-my-rank">${rank}</h1>
+      ${mine ? html`<strong class="whisper-my-points">+${mine.points} <small>points this game</small></strong>
+        <dl class="whisper-points-breakdown">
+          <div><dt>Drawing & guessing <small>${turns} ${turns === 1 ? 'turn' : 'turns'} finished</small></dt><dd>+${mine.base ?? 0}</dd></div>
+          <div><dt>Your story’s votes <small>${mine.votes ?? 0} ${(mine.votes ?? 0) === 1 ? 'vote' : 'votes'} received</small></dt><dd>+${mine.bonus ?? 0}</dd></div>
+        </dl>` : html`<p>Enjoy the stories the family made together.</p>`}
+    </section>
+    <${Memories} view=${view} />
   </main>`;
 }
 export function WhispersPhone({ view, send }) {

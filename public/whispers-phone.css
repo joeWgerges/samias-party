@@ -32,17 +32,6 @@
 .whisper-reactions button { display: grid; gap: .2em; justify-items: center; background: var(--cream); color: var(--ink); font-size: .85em; font-weight: 700; border-radius: 11px; padding: .6em .2em; }
 .whisper-reactions button span { font-size: 2em; }
 .whisper-reveal-prompt { font-weight: 700; text-align: center; font-size: 1.15em; }
-.whisper-vote-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65em; }
-.whisper-vote-list button { background: var(--cream); color: var(--ink); padding: .5em; border: 3px solid transparent; border-radius: 12px; display: flex; flex-direction: column; gap: .4em; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
-.whisper-vote-list button[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--cream); }
-.whisper-vote-list .whisper-art { border: 0; border-radius: 7px; }
-.whisper-vote-list p { font-size: .88em; }
-.whisper-vote-tabs { display: flex; gap: .4em; overflow-x: auto; padding: .25em .1em; }
-.whisper-vote-tabs button { border-radius: 9px; background: var(--wool-deep); padding: .65em; white-space: nowrap; font-size: .85em; font-weight: 700; }
-.whisper-vote-tabs button[aria-pressed=true] { background: var(--gold); color: var(--ink); }
-.whisper-awards { display: grid; gap: .75em; }
-.whisper-awards li { display: grid; gap: .3em; overflow-wrap: anywhere; }
-.whisper-awards strong { color: var(--wool); font-size: 1.1em; }
 .phone .shell:has(.whisper-phone) .controls { position: relative; margin-top: auto; }
 .phone .shell:has(.whisper-phone) .controls small { display: none; }
 .whisper-little .whisper-palette button { height: 2.75em; }
@@ -61,7 +50,6 @@
 .whisper-phone .whispers-memory small { font-size: .85em; }
 .whisper-phone .whisper-private-read { display: grid; gap: .35em; }
 .whisper-phone .whisper-private-read .whisper-help { color: var(--ink-soft); max-width: 15em; }
-.whisper-vote-list button[aria-pressed=true]:disabled { opacity: 1; }
 
 @media (max-height: 650px) {
   .phone .screen.whisper-phone { gap: .5em; }
@@ -76,8 +64,50 @@
   .whisper-guess textarea { min-height: 3.75em; }
 }
 
-.whisper-souvenir { display: grid; gap: .45em; text-align: center; }
-.whisper-souvenir > p { font-weight: 700; }
 .whisper-phone .whispers-memory small:empty { display: none; }
-.whisper-vote-tabs { position: sticky; top: 0; background: var(--wool); z-index: 1; }
 .whisper-phone .whisper-reveal-prompt, .whisper-prompt > p { overflow-wrap: anywhere; }
+
+/* One favorite story, one tap. */
+.whisper-phone .whisper-vote-list { display: grid; grid-template-columns: minmax(0,1fr); gap: .75em; }
+.whisper-vote-list button { background: var(--cream); color: var(--ink); padding: .8em; border: 2px solid #d5bf93; border-radius: 12px; display: flex; flex-direction: row; gap: .8em; align-items: flex-start; font-weight: 600; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.whisper-vote-list button:active { border-color: var(--gold); }
+.whisper-story-thumb { display: block; width: clamp(3.5em,20vw,5em); height: clamp(3.5em,20vw,5em); object-fit: contain; flex: none; background: #FFFBF2; border-radius: 8px; border: 1px solid #d5bf93; }
+.whisper-story-copy { display: grid; gap: .5em; min-width: 0; }
+.whisper-story-copy > strong { color: var(--wool); font-size: 1.1em; }
+.whisper-story-copy > span { display: block; font-size: .9em; line-height: 1.3; }
+.whisper-story-copy small { display: block; font-weight: 600; color: var(--ink-soft); font-size: .78em; margin-bottom: .15em; }
+.whisper-story-final { border-top: 1px dashed #c9ae84; padding-top: .45em; }
+.whisper-phone .whisper-skip-vote { min-height: 3em; }
+.whisper-vote-saved { align-items: center; justify-content: center; text-align: center; min-height: 65dvh; }
+.whisper-vote-saved > .knit { width: 4.5em; height: 4.5em; }
+.whisper-vote-saved > p { max-width: 23em; }
+.whisper-phone .whisper-my-result { display: grid; gap: 1em; padding: 1.4em 1.1em; text-align: center; }
+.phone .whisper-my-result .whisper-my-rank { font-size: 2em; color: var(--wool); }
+.whisper-my-points { display: block; font-size: 2.5em; color: var(--ink); line-height: 1; }
+.whisper-my-points > small { display: block; font: 600 .35em/1.3 Body, sans-serif; margin-top: .55em; }
+.whisper-points-breakdown { display: grid; text-align: left; }
+.whisper-points-breakdown > div { display: flex; align-items: center; gap: .65em; border-top: 1px dashed #c9ae84; padding: .8em 0; }
+.whisper-points-breakdown > div:last-child { padding-bottom: 0; }
+.whisper-points-breakdown dt { font-weight: 700; flex: 1; }
+.whisper-points-breakdown dt > small { display: block; font-size: .8em; font-weight: 400; color: var(--ink-soft); margin-top: .2em; }
+.whisper-points-breakdown dd { font-weight: 700; color: var(--pine); font-variant-numeric: tabular-nums; }
+.whisper-memory-picker { display: grid; gap: .65em; padding-top: .4em; }
+.whisper-memory-picker h2 { font-size: 1.4em; }
+.whisper-memory-picker label { font: 600 .9em Body, sans-serif; }
+.whisper-memory-picker select { width: 100%; min-width: 0; max-width: 100%; min-height: 3em; border-radius: 10px; padding: .65em; font: 600 1em Body, sans-serif; color: var(--ink); background: var(--cream); border: 2px solid #d5bf93; }
+.whisper-memory-picker select:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+@media (max-width: 350px) {
+  .whisper-vote-list button { padding: .65em; gap: .65em; }
+  .whisper-story-thumb { width: 3.2em; height: 3.2em; }
+  .whisper-phone .whisper-my-result { padding: 1.1em .9em; }
+}
+
+/* Large families can use the numbers from the TV instead of scrolling past
+   two full sentences per player. Each card is still a single tap. */
+.whisper-phone .whisper-quick-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: .45em; }
+.whisper-quick-grid button { display: grid; align-content: start; gap: .35em; padding: .45em; text-align: center; }
+.whisper-quick-grid .whisper-story-copy { display: contents; }
+.whisper-quick-grid .whisper-story-copy strong { order: -1; font-size: .92em; }
+.whisper-quick-grid .whisper-story-thumb { width: 100%; height: 3em; }
+.whisper-quick-grid .whisper-story-copy .whisper-story-original { font-size: .74em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.whisper-quick-grid .whisper-story-original small, .whisper-quick-grid .whisper-story-final { display: none; }

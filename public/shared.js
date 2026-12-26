@@ -56,7 +56,7 @@ export const RULES = {
   },
   whispers: {
     title: 'Christmas Whispers', icon: 'whisper', blurb: 'Pass secret sentences and drawings. Watch the stories change.',
-    steps: ['Write a short sentence or pick one of three ideas. Keep it secret!', 'Draw what you read or guess what you see. No writing on drawings.', 'Watch every story unfold on TV, then vote for your favorites.'],
+    steps: ['Write a short sentence or pick one of three ideas. Keep it secret!', 'Draw what you read or guess what you see. No writing on drawings.', 'Finish a drawing or guess for 50 points. Vote for the funniest story to give its starter 50 more.'],
   },
   rescue: {
     title: 'Save Santa!', icon: 'santa', blurb: 'Call out repairs. Only a teammate has the right controls.',
