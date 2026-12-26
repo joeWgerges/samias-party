@@ -8,8 +8,8 @@
 .screen-pair-dialog { border: 0; padding: 1.25em 1.7em 1.2em; border-radius: 20px; color: var(--ink); background: var(--cream); width: min(94vw, 36em); max-height: 93dvh; overflow-y: auto; margin: auto; box-shadow: 0 12px 70px #24080ba8; text-align: center; font: 500 clamp(17px, min(1.7vw, 2.8vh), 28px)/1.4 Body, system-ui, sans-serif; outline: 2px dashed #c9ae84; outline-offset: -7px; }
 .screen-pair-dialog::backdrop { background: #24080bd9; }
 .screen-pair-top { display: flex; justify-content: center; position: relative; padding: .05em 2em .35em; }
-.screen-pair-symbol { color: var(--pine); }
-.screen-pair-symbol .screen-tv-icon { width: 2.4em; height: 2.4em; }
+.screen-pair-symbol { display: flex; align-items: center; gap: .6em; color: var(--pine); font-weight: 700; font-size: .94em; }
+.screen-pair-symbol .screen-tv-icon { width: 2em; height: 2em; }
 .screen-dialog-close { position: absolute; right: -.25em; top: -.25em; font: 500 1.8em/1 Body, sans-serif; width: 1.5em; height: 1.5em; border-radius: 50%; color: var(--ink-soft); }
 .screen-dialog-close:hover { background: var(--cream-dim); }
 .host .screen-pair-dialog h2 { font-size: 1.62em; margin: 0 0 .45em; color: var(--pine); }

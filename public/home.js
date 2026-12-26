@@ -1,3 +1,4 @@
+import { MAX_TVS } from '/room-limits.js';
 import { html, render, useState, useEffect } from '/vendor/preact.js';
 import { dressPage } from '/knit.js';
 import { BRAND_TITLE, BRAND_SLOGAN, RULES, Knit, apiUrl, normalizeRoom, savedHost, forgetHost } from '/shared.js';
@@ -79,7 +80,7 @@ function Home() {
         </div>
         <h1>${BRAND_TITLE}</h1>
         <p class="slogan">${BRAND_SLOGAN}</p>
-        <p class="home-sub">One party, even in different homes. Share the same room code across TVs and phones.</p>
+        <p class="home-sub">One room code connects up to ${MAX_TVS} TVs and 24 players, even in different homes.</p>
       </header>
 
       <section class="home-cards">

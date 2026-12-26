@@ -6,6 +6,7 @@ import { connectStore, trackScores, scoreCodec } from './score-store.js';
 import { fileURLToPath } from 'node:url';
 import { createDashboardAccess, dashboardConfigured } from './dashboard-access.js';
 import { createDashboardStats } from './dashboard-stats.js';
+import { MAX_TVS } from './public/room-limits.js';
 import { createScreenPairing } from './screen-pairing.js';
 import { applyOwnerRecovery } from './room-recovery.js';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -152,19 +153,26 @@ const rooms = new Map();
 const screens = createScreenPairing({ rateLimit: RATE_LIMIT_ENABLED });
 const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
 
-function pushView(room, ws) {
+// Cache the room invitation and reuse one public frame per broadcast.
+// Host recovery data and players' private choices stay on their own sockets.
+function pushView(room, ws, shared = {}) {
+  if (ws.readyState !== 1) return;
   if (ws.isHost || ws.screenGrant) {
-    const joinUrl = `${room.appUrl}/join/${room.code}`;
-    const links = { online: qr(joinUrl), url: joinUrl, wifi: null, tunnel: 'ready' };
-    const tv = room.party.view('host');
+    if (!room.links) {
+      const url = `${room.appUrl}/join/${room.code}`;
+      room.links = { online: qr(url), url, wifi: null, tunnel: 'ready' };
+    }
+    const links = room.links;
+    const tv = shared.board ??= room.party.view('host');
     if (ws.screenGrant) {
-      // Only public game fields go to a paired TV. No administrative state,
-      // private room recovery data, player-specific clues or pairing requests.
-      const { version, now, sceneId, players, games, scene } = tv;
-      return send(ws, { t: 'view', view: {
-        screenOnly: true, version, now, sceneId, players, games, scene,
-        roomCode: room.code, links, controls: [], captainId: tv.captainId,
-      } });
+      if (!shared.display) {
+        const { version, now, sceneId, players, games, scene, captainId } = tv;
+        shared.display = JSON.stringify({ t: 'view', view: {
+          screenOnly: true, version, now, sceneId, players, games, scene,
+          roomCode: room.code, links, controls: [], captainId,
+        } });
+      }
+      return ws.send(shared.display);
     }
     const backup = room.scores?.value && room.scores.value !== ws.lastBackup ? room.scores.value : undefined;
     if (backup) ws.lastBackup = backup;
@@ -188,7 +196,8 @@ function broadcast(room) {
     room.queued = false;
     room.scores?.changed();
     if (rooms.get(room.code) === room && !stopping) ownerStats?.observe(room);
-    for (const ws of room.sockets) pushView(room, ws);
+    const shared = {};
+    for (const ws of room.sockets) pushView(room, ws, shared);
   });
 }
 
@@ -199,7 +208,7 @@ function cleanupRooms() {
     const emptyExpired = room.sockets.size === 0 && idle > EMPTY_ROOM_TTL_MS;
     const stale = idle > MAX_ROOM_IDLE_MS;
     if (!emptyExpired && !stale) continue;
-    dismissScreenRequest(room, room.screenRequest?.id, 'This party has ended.');
+    dismissAllScreensWaiting(room, 'This party has ended.');
     for (const ws of room.sockets) ws.close(4004, 'Room expired');
     ownerStats?.observe(room, 'close');
     room.party.dispose();
@@ -218,6 +227,14 @@ function createRoom(appUrl) {
   return { code, appUrl, hostKey };
 }
 
+// Fast arena updates are identical for every display. Serialize them once.
+function sendLive(room, message, everyone = false) {
+  const frame = JSON.stringify(message);
+  for (const ws of room.sockets) {
+    if (ws.readyState === 1 && (ws.isHost || ws.screenGrant || (everyone && ws.playerId))) ws.send(frame);
+  }
+}
+
 function openRoom({ code, appUrl, hostDigest, activeAt, party: saved, screenGrants }, initial = null) {
   const room = {
     code, hostDigest, appUrl, activeAt, lastActivity: activeAt,
@@ -227,15 +244,11 @@ function openRoom({ code, appUrl, hostDigest, activeAt, party: saved, screenGran
   room.party = new Party({
     onChange: () => broadcast(room),
     onGameStart: () => ownerStats?.observe(room, 'begin'),
-    onTick: (tick, everyone) => {
-      for (const ws of room.sockets) if (ws.isHost || ws.screenGrant || (everyone && ws.playerId)) send(ws, { t: 'tick', ...tick });
-    },
+    onTick: (tick, everyone) => sendLive(room, { t: 'tick', ...tick }, everyone),
     onTell: (id, msg) => {
       for (const ws of room.sockets) if (ws.playerId === id) send(ws, msg);
     },
-    onRace: (progress) => {
-      for (const ws of room.sockets) if (ws.isHost || ws.screenGrant || ws.playerId) send(ws, { t: 'race', progress });
-    },
+    onRace: progress => sendLive(room, { t: 'race', progress }, true),
   });
   if (saved) room.party.restore(saved, { persistent: true });
   rooms.set(code, room);
@@ -384,6 +397,7 @@ function onHostMessage(room, ws, msg) {
   if (msg.t === 'approveScreen') {
     const result = screens.approve(room, msg.id);
     if (!result) return;
+    updateWaitingTVs(room);
     if (!result.grant) {
       denyScreen(result.socket, 'This request expired. Please try again.');
       return refreshHosts(room);
@@ -392,9 +406,16 @@ function onHostMessage(room, ws, msg) {
     room.scores?.changed();
     subscribeScreen(room, result.socket, result.grant);
   }
-  if (msg.t === 'declineScreen') dismissScreenRequest(room, msg.id, 'The main TV declined the request.');
+  if (msg.t === 'declineScreen' && room.screenRequests[0]?.id === msg.id) {
+    dismissScreenRequest(room, msg.id, 'The main TV declined the request.');
+  }
+  if (msg.t === 'forgetOfflineScreens') {
+    screens.forgetOffline(room);
+    room.scores?.changed();
+    refreshHosts(room);
+  }
   if (msg.t === 'revokeScreens') {
-    dismissScreenRequest(room, room.screenRequest?.id, 'The main TV cancelled the request.');
+    dismissAllScreensWaiting(room, 'The main TV cancelled the request.');
     room.screenGrants.clear();
     for (const other of room.sockets) if (other.screenGrant) disconnectScreen(room, other);
     room.scores?.changed();
@@ -413,7 +434,31 @@ function dismissScreenRequest(room, id, reason) {
   const pair = screens.take(room, id);
   if (!pair) return;
   if (reason) denyScreen(pair.socket, reason);
+  updateWaitingTVs(room);
   refreshHosts(room);
+}
+
+// Waiting TVs see only their own label, position and deadline. Only the
+// front request runs a timer and its ID stays on the main TV.
+function updateWaitingTVs(room) {
+  room.screenRequests.forEach((request, ahead) => {
+    if (request.ahead === ahead) return;
+    request.ahead = ahead;
+    const { id, label, expiresAt, socket } = request;
+    if (ahead === 0) {
+      request.timeout = setTimeout(() => {
+        dismissScreenRequest(room, id, 'Approval timed out. Please try again.');
+      }, Math.max(1, expiresAt - Date.now())).unref();
+    }
+    send(socket, { t: 'screenPending', label, ahead, expiresAt, now: Date.now() });
+  });
+}
+
+function dismissAllScreensWaiting(room, reason) {
+  for (const pair of room.screenRequests.splice(0)) {
+    clearTimeout(pair.timeout);
+    denyScreen(pair.socket, reason);
+  }
 }
 
 function disconnectScreen(room, ws) {
@@ -451,16 +496,12 @@ function connectScreen(ws, req) {
     if (!room || ![...room.sockets].some(s => s.isHost && s.readyState === 1)) {
       return denyScreen(ws, 'Check the room code and make sure the main TV is connected.');
     }
-    const request = screens.request(room, ws);
-    if (!request) return denyScreen(ws, room.screenRequest
-      ? 'Another TV is waiting for approval. Please try again shortly.'
-      : 'The main TV needs to disconnect an extra screen first.');
-    const { id, label, expiresAt } = request;
-    room.screenRequest.timeout = setTimeout(() => {
-      dismissScreenRequest(room, id, 'Approval timed out. Please try again.');
-    }, Math.max(1, expiresAt - Date.now())).unref();
-    ws.once('close', () => dismissScreenRequest(room, id));
-    send(ws, { t: 'screenPending', label, expiresAt, now: Date.now() });
+    const request = screens.request(room, ws, ip);
+    if (!request) return denyScreen(ws, room.screenRequests.length
+      ? 'The remaining TV spots are awaiting approval. Please try again shortly.'
+      : `All ${MAX_TVS} TV spots are taken. Ask the main TV to free a spot.`);
+    ws.once('close', () => dismissScreenRequest(room, request.id));
+    updateWaitingTVs(room);
     refreshHosts(room);
   });
 }
@@ -618,14 +659,25 @@ wss.on('connection', (ws, req) => {
 
 function subscribeRoom(room, ws) {
   ws.alive = true;
-  if (ws.isHost) activity(room);
+  if (ws.isHost) {
+    // A verified reopen replaces the original TV tab. It never uses an
+    // extra-TV place or creates a second set of main-screen controls.
+    for (const previous of room.sockets) {
+      if (!previous.isHost) continue;
+      room.sockets.delete(previous);
+      previous.isHost = false;
+      send(previous, { t: 'replaced' });
+      previous.close(1000, 'Main TV reopened');
+    }
+    activity(room);
+  }
   room.sockets.add(ws);
   if (ws.isHost || ws.screenGrant) pushView(room, ws);
 
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', (data) => {
     let msg;
-    if (stopping) return;
+    if (stopping || !room.sockets.has(ws)) return;
     try { msg = JSON.parse(data); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
     try {
@@ -680,7 +732,7 @@ async function stop() {
   setTimeout(() => process.exit(1), 8000).unref();
   server.close();
   await Promise.all([...rooms.values()].map(async room => {
-    clearTimeout(room.screenRequest?.timeout);
+    for (const request of room.screenRequests) clearTimeout(request.timeout);
     ownerStats?.observe(room, 'close');
     room.party.dispose();
     room.scores?.changed();

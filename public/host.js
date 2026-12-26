@@ -366,7 +366,7 @@ function Screen({ view, sound, onLeave }) {
 function App() {
   const [view, setView] = useState(null);
   const [online, setOnline] = useState(true);
-  const [status, setStatus] = useState('loading'); // loading | ready | denied | notfound | error
+  const [status, setStatus] = useState('loading'); // loading | ready | moved | denied | notfound | error
   const [errMsg, setErrMsg] = useState('');
   const [roomCode, setRoomCode] = useState(() => roomFromLocation());
   const [sound, setSound] = useState(false);
@@ -401,6 +401,9 @@ function App() {
       onDenied: () => { setTVActive(false); forgetHost(code); setStatus('denied'); },
       onNotFound: () => { setTVActive(false); forgetHost(code); setStatus('notfound'); },
       onMessage: (msg) => {
+        if (msg.t === 'replaced') {
+          net.stop(); setTVActive(false); setView(null); setStatus('moved'); return;
+        }
         if (msg.t === 'denied') { setTVActive(false); forgetHost(code); setStatus('denied'); net.stop(); return; }
         if (msg.t === 'missing' || msg.t === 'notfound') { setTVActive(false); forgetHost(code); setStatus('notfound'); net.stop(); return; }
         if (msg.t === 'tick') live.tick(msg);
@@ -463,6 +466,14 @@ function App() {
     };
   }, []);
 
+  if (status === 'moved') return html`<main class="loading host-notice">
+    <h1>Main TV opened in another tab</h1>
+    <p>The game and scores are still there. This tab can join as an extra TV.</p>
+    <div class="notice-actions">
+      <a class="secondary" href=${`/screen#${roomCode}`}>Join on TV</a>
+      <button class="quiet" onClick=${() => location.reload()}>Move controls back here</button>
+    </div>
+  </main>`;
   if (status === 'denied') return html`<main class="loading host-notice">
     <h1>Private big screen</h1>
     <p>Ask the main TV to approve this screen, or join as a player on your phone.</p>
@@ -491,7 +502,7 @@ function App() {
   return html`<div class=${`stage on-${view.scene.type}`}>
     <${Screen} view=${view} sound=${sound} key=${view.scene.type + (view.scene.phase === 'results')} />
     <${Controls} view=${view} />
-    ${view.scene.type !== 'lobby' && view.screens?.pending && html`<${InGameApproval} request=${view.screens.pending} />`}
+    ${view.scene.type !== 'lobby' && view.screens?.pending && html`<${InGameApproval} key=${view.screens.pending.id} request=${view.screens.pending} />`}
     ${!sound && html`<button class="sound" onClick=${() => {}}>Turn sound on</button>`}
     ${!online && html`<div class="offline">Lost the connection. Trying again</div>`}
   </div>`;
@@ -499,12 +510,17 @@ function App() {
 
 function InGameApproval({ request }) {
   const remaining = useSeconds(request.expiresAt);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 350);
+    return () => clearTimeout(timer);
+  }, []);
   if (!remaining) return null;
-  const respond = t => net.send({ t, id: request.id });
+  const respond = t => { setReady(false); net.send({ t, id: request.id }); };
   return html`<aside class="screen-in-game" role="group" aria-label="TV request">
-    <span>Allow TV <b>${request.label}</b>?</span>
-    <button class="secondary" onClick=${() => respond('approveScreen')}>Allow TV</button>
-    <button onClick=${() => respond('declineScreen')}>Decline</button>
+    <span>Allow TV <b>${request.label}</b>?${request.waiting > 0 && ` · ${request.waiting} more waiting`}</span>
+    <button class="secondary" disabled=${!ready} onClick=${() => respond('approveScreen')}>Allow TV</button>
+    <button disabled=${!ready} onClick=${() => respond('declineScreen')}>Decline</button>
   </aside>`;
 }
 
@@ -558,7 +574,9 @@ function ExtraTV() {
           clearTimeout(attempt.timer);
           syncClock(msg.now);
           setPending(msg);
-          attempt.timer = setTimeout(() => fail('Approval timed out. Please try again.'), 125_000);
+          // The server updates the position as each approval finishes.
+          // Start the local fallback clock only on this TV's own turn.
+          if (!msg.ahead) attempt.timer = setTimeout(() => fail('Approval timed out. Please try again.'), 125_000);
         }
         if (msg.t === 'screenWelcome') {
           attempt.token = msg.token;
