@@ -43,12 +43,15 @@ export const flick = {
     const add = (from, to, ms) => { s.targets.push([++s.made, kind, row, Math.round(from), Math.round(to), Math.round(t), Math.round(ms)]); s.moved = true; };
     const edge = Math.random() < 0.5 ? [-90, FIELD.w + 90] : [FIELD.w + 90, -90];
     if (kind === 'runner') return add(...edge, 4600 - round * 300);
-    if (Math.random() < MOVING[round - 1]) return add(...edge, ((FIELD.w + 180) / (rand(...SPEED[round - 1]) * (0.5 + scale / 2))) * 1000);
+    const moving = () => add(...edge, ((FIELD.w + 180) / (rand(...SPEED[round - 1]) * (0.5 + scale / 2))) * 1000);
+    if (Math.random() < MOVING[round - 1]) return moving();
     for (let tries = 0; tries < 12; tries++) {
       const x = rand(130, FIELD.w - 130);
       if (s.targets.some((g) => g[2] === row && Math.abs(targetX(g, t) - x) < 180 * scale)) continue;
       return add(x, x, rand(5200, 7600) - round * 700);
     }
+    // A crowded row can reject every stationary position.
+    if (s.targets.length < 5) moving();
   },
 
   /** across and up are how fast the thumb was going, in px a second. */
@@ -103,9 +106,13 @@ export const flick = {
     const down = s.balls.filter((b) => b.at + b.ms <= t).sort((a, b) => a.at + a.ms - b.at - b.ms);
     s.balls = s.balls.filter((b) => b.at + b.ms > t);
     for (const ball of down) this.flickLand(ball);
+    // Keep an expiry burst from emptying the gallery. Count only targets
+    // left after hits, so a successful throw still gets its normal cooldown.
+    const keep = Math.min(5, s.targets.length);
     s.targets = s.targets.filter((g) => t < g[5] + g[6]);
     if (t < ROUND_MS - 600) {
       const want = Math.min(10, 4 + Math.ceil(s.spots.size / 2));
+      for (let missing = keep - s.targets.length; missing > 0; missing--) this.flickSpawn(t);
       if (t > s.runnerAt) { this.flickSpawn(t, 'runner'); s.runnerAt = t + rand(7000, 11_000); }
       if (t >= s.spawnAt && s.targets.length < want) { this.flickSpawn(t); s.spawnAt = t + 160; }
     }

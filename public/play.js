@@ -467,14 +467,15 @@ function App() {
       onNotFound: () => { store.set(code, null); setView(null); setMode('notfound'); },
       onOpen: () => {
         if (pendingName) {
+          // Retain a pending name until the server answers, in case the
+          // connection drops immediately after the room-code form submits.
           net.send({ t: 'join', name: pendingName });
-          pendingName = null;
         } else if (saved) {
           net.send({ t: 'hello', token: saved });
         }
       },
       onMessage: (msg) => {
-        if (msg.t === 'welcome') { saved = msg.token; store.set(code, msg.token); setError(''); setMode('play'); onRejoin(); window.dispatchEvent(new Event('party-rejoined')); }
+        if (msg.t === 'welcome') { pendingName = null; saved = msg.token; store.set(code, msg.token); setError(''); setMode('play'); onRejoin(); window.dispatchEvent(new Event('party-rejoined')); }
         if (msg.t === 'drawing') onDrawing(msg.strokes);
         if (msg.t === 'view') { keepFresh(msg.view.version); syncClock(msg.view.now); setView(msg.view); }
         if (msg.t === 'race') onProgress(msg.progress);
@@ -482,7 +483,11 @@ function App() {
         if (msg.t === 'beat') arena.live.beat(msg);
         if (msg.t === 'cut' || msg.t === 'landed') arena.live.tell(msg);
         if (msg.t === 'notice') onNotice(msg.message);
-        if (msg.t === 'error') setError(msg.message);
+        if (msg.t === 'error') {
+          pendingName = null;
+          setError(msg.message);
+          setMode('join');
+        }
         if (msg.t === 'bye') { saved = null; store.set(code, null); setView(null); setMode('join'); }
         if (msg.t === 'replaced') { net.stop(); setMode('replaced'); }
       },

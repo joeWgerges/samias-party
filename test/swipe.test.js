@@ -208,6 +208,14 @@ test('flick: no machine gun, no backward throws, and junk is ignored', () => {
   assert.ok(Number.isFinite(party.scene.balls.at(-1).y));
 });
 
+test('flick: targets expiring at the same time leave at least five in play', () => {
+  gallery(6);
+  for (let i = 0; i < 7; i++) put('bell', 2, 200 + i * 180, i < 3 ? 100 : 6000);
+  run(150);
+  assert.equal(party.scene.targets.length, 5);
+  assert.ok(party.scene.targets.every(g => g[5] + g[6] > clock()));
+});
+
 test('flick: there is always something to hit, in every round', () => {
   crowd(6); start('flick');
   for (const round of [1, 2, 3]) {
