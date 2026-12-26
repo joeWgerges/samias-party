@@ -71,12 +71,12 @@ export async function connectStore(url) {
 
 // Coalesce fast changes while a previous save is in flight. Comparing the
 // snapshot without its timestamp avoids a write on every game or drawing tick.
-export function trackScores({ store, key, getState, initial = null, ttl = 0, encode = JSON.stringify, onStatus = () => {}, onBackup = () => {} }) {
+export function trackScores({ store, key, getState, initial = null, ttl = 0, encode = JSON.stringify, onStatus = () => {} }) {
   let saved = initial;
   let latest = initial;
   let lastState = initial ? JSON.stringify(getState()) : null;
   let status = initial ? 'saved' : undefined;
-  let writing, retry, closed = false, force = false;
+  let writing, retry, pending, closed = false, force = false;
   const update = (next) => {
     if (status === next) return;
     status = next;
@@ -89,15 +89,18 @@ export function trackScores({ store, key, getState, initial = null, ttl = 0, enc
     writing = (async () => {
       while (!closed && (latest !== saved || force)) {
         force = false;
-        const target = latest;
+        // After a timeout, the previous command might already have landed.
+        // Confirm that exact value before moving to a more recent score.
+        const target = pending ??= latest;
         if (!await store.write(key, saved, target, ttl)) {
           // A newer process owns this room now. Never overwrite its progress.
           closed = true;
-          update('retrying');
+          update('conflict');
           console.error('Score storage changed in another instance. Skipped stale save.');
           return;
         }
         saved = target;
+        pending = null;
       }
       update('saved');
     })().catch(() => {
@@ -123,7 +126,6 @@ export function trackScores({ store, key, getState, initial = null, ttl = 0, enc
       if (next === lastState) return;
       lastState = next;
       latest = encode({ ...state, at: Date.now() });
-      onBackup(latest);
       update('saving');
       void flush();
     },

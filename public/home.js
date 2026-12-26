@@ -16,6 +16,8 @@ function Home() {
   useEffect(() => {
     let active = true;
     const previous = savedHost();
+    // A verified TV can recover a room even if the free cache was restarted.
+    if (previous?.backup) { setResume(previous); return; }
     if (previous) fetch(apiUrl(`/api/rooms/${previous.code}`))
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));

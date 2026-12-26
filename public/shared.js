@@ -42,8 +42,8 @@ export function savedHost(code) {
     return !code || saved.code === code ? saved : null;
   } catch { return null; }
 }
-export function rememberHost(code, key) {
-  try { localStorage.setItem(LAST_HOST_KEY, JSON.stringify({ code, key, at: Date.now() })); } catch { /* private window */ }
+export function rememberHost(code, key, backup) {
+  try { localStorage.setItem(LAST_HOST_KEY, JSON.stringify({ code, key, at: Date.now(), backup })); } catch { /* private window */ }
 }
 export function forgetHost(code) {
   try { if (savedHost(code)) localStorage.removeItem(LAST_HOST_KEY); } catch { /* private window */ }

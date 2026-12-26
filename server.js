@@ -16,11 +16,10 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN || '*')
   .map((s) => s.trim())
   .filter(Boolean);
 const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 200;
+if (process.env.SCORE_STORE_URL && !process.env.SCORE_STORE_SECRET) throw Error('Configure a private SCORE_STORE_SECRET to enable score recovery.');
 const store = await connectStore(process.env.SCORE_STORE_URL);
 const prefix = 'samia:room:v1:';
-const roomCodec = code => process.env.SCORE_STORE_SECRET
-  ? scoreCodec(process.env.SCORE_STORE_SECRET, prefix + code)
-  : { encode: JSON.stringify, decode: JSON.parse };
+const roomCodec = code => scoreCodec(process.env.SCORE_STORE_SECRET, prefix + code);
 const keyDigest = key => typeof key === 'string' && createHash('sha256').update(key).digest('hex');
 const EMPTY_ROOM_TTL_MS = Number(process.env.EMPTY_ROOM_TTL_MS) || (store ? 24 * 60 * 60_000 : 30 * 60_000);
 const MAX_ROOM_IDLE_MS = Number(process.env.MAX_ROOM_IDLE_MS) || (store ? 24 : 6) * 60 * 60_000;
@@ -141,8 +140,10 @@ const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
 function pushView(room, ws) {
   if (ws.isHost) {
     const joinUrl = `${room.appUrl}/join/${room.code}`;
+    const backup = room.scores?.value && room.scores.value !== ws.lastBackup ? room.scores.value : undefined;
+    if (backup) ws.lastBackup = backup;
     send(ws, {
-      t: 'view',
+      t: 'view', backup,
       view: {
         ...room.party.view('host'),
         roomCode: room.code,
@@ -185,7 +186,7 @@ function createRoom(appUrl) {
   const code = generateCode();
   if (!code) return null;
   const hostKey = randomBytes(24).toString('base64url');
-  const room = openRoom({ code, appUrl, hostDigest: keyDigest(hostKey), activeAt: Date.now() });
+  openRoom({ code, appUrl, hostDigest: keyDigest(hostKey), activeAt: Date.now() });
   return { code, appUrl, hostKey };
 }
 
@@ -216,7 +217,7 @@ function openRoom({ code, appUrl, hostDigest, activeAt, party: saved }, initial 
         const { at, ...party } = room.party.snapshot();
         return { code, hostDigest, appUrl, activeAt: room.activeAt, party };
       },
-      onStatus() { for (const ws of room.sockets) if (ws.isHost) pushView(room, ws); },
+      onStatus(status) { if (status !== 'saving') for (const ws of room.sockets) if (ws.isHost) pushView(room, ws); },
     });
     if (!initial) room.scores.changed();
   }
@@ -233,17 +234,33 @@ function activity(room, leaving = false) {
   }
 }
 
+function decodeRoom(code, value) {
+  const record = roomCodec(code).decode(value);
+  if (!/^[A-Z]{4}$/.test(code) || record.code !== code || !record.hostDigest || !Number.isFinite(record.activeAt) ||
+      !Array.isArray(record.party?.players) || record.party.players.length > MAX_PLAYERS) {
+    throw Error('Invalid saved party room.');
+  }
+  return record;
+}
+
 if (store) {
   const saved = await store.list(prefix);
   for (const [key, value] of saved) {
-    const code = key.slice(prefix.length);
-    const record = roomCodec(code).decode(value);
-    if (!/^[A-Z]{4}$/.test(code) || record.code !== code || !record.hostDigest || !Array.isArray(record.party?.players)) {
-      throw Error('Could not restore a saved party room.');
-    }
+    const record = decodeRoom(key.slice(prefix.length), value);
     if (Date.now() - record.activeAt < EMPTY_ROOM_TTL_MS) openRoom(record, value);
   }
   console.log('Room score storage connected.');
+}
+
+// The TV keeps a sealed copy in case the free cache also restarts. A current
+// room (including a saved reset) is always authoritative. Room codes, original
+// TV keys, expiry and the server's encryption key must all match.
+function recoverTVRoom(code, msg) {
+  if (!store || !msg?.backup || msg.t !== 'openTV' || rooms.size >= MAX_ROOMS) return;
+  let record;
+  try { record = decodeRoom(code, msg.backup); } catch { return; }
+  if (record.hostDigest !== keyDigest(msg.key) || Date.now() - record.activeAt >= EMPTY_ROOM_TTL_MS) return;
+  return openRoom({ ...record, activeAt: Date.now() });
 }
 
 function attach(room, ws, player) {
@@ -370,42 +387,55 @@ const server = createServer((req, res) => {
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 200_000 });
 wss.on('error', () => {});
 wss.on('connection', (ws, req) => {
+  ws.on('error', () => {});
   const params = new URL(req.url, 'http://x').searchParams;
   const code = normalizeCode(params.get('room'));
-  const room = rooms.get(code);
-  if (!room) {
+  const missing = () => {
     send(ws, { t: 'missing' });
-    return ws.close(4004, 'Room not found');
+    ws.close(4004, 'Room not found');
+  };
+  if (params.get('role') === 'tv') {
+    // Don't attach a TV to any room until it proves it owns the invitation.
+    const expiry = setTimeout(() => ws.close(4003, 'Not allowed'), 15_000).unref();
+    ws.once('close', () => clearTimeout(expiry));
+    ws.once('message', data => {
+      clearTimeout(expiry);
+      if (stopping) return ws.close();
+      let msg;
+      try { msg = JSON.parse(data); } catch { return ws.close(4003, 'Not allowed'); }
+      const room = rooms.get(code) ?? recoverTVRoom(code, msg);
+      if (!room) return missing();
+      if (msg?.t !== 'openTV' || keyDigest(msg.key) !== room.hostDigest) {
+        send(ws, { t: 'denied' });
+        return ws.close(4003, 'Not allowed');
+      }
+      ws.isHost = true;
+      subscribeRoom(room, ws);
+    });
+    return;
   }
-  const screen = params.get('role') === 'tv';
-
+  const room = rooms.get(code);
+  if (!room) return missing();
   if (params.get('role') === 'host') {
     if (keyDigest(params.get('key')) !== room.hostDigest) return ws.close(4003, 'Not allowed');
     ws.isHost = true;
   }
+  subscribeRoom(room, ws);
+});
 
+function subscribeRoom(room, ws) {
   ws.alive = true;
   if (ws.isHost) activity(room);
   room.sockets.add(ws);
   if (ws.isHost) pushView(room, ws);
 
   ws.on('pong', () => { ws.alive = true; });
-  ws.on('error', () => {});
   ws.on('message', (data) => {
     let msg;
     if (stopping) return;
     try { msg = JSON.parse(data); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
     try {
-      if (screen && !ws.isHost) {
-        if (msg.t !== 'openTV' || keyDigest(msg.key) !== room.hostDigest) {
-          send(ws, { t: 'denied' });
-          return ws.close(4003, 'Not allowed');
-        }
-        ws.isHost = true;
-        activity(room);
-        return pushView(room, ws);
-      }
       if (ws.isHost || ws.playerId) {
         activity(room);
         if (msg.t === 'sync') return send(ws, { t: 'sync', now: Date.now() });
@@ -413,15 +443,16 @@ wss.on('connection', (ws, req) => {
       if (ws.isHost) onHostMessage(room, ws, msg);
       else onPlayerMessage(room, ws, msg);
     } catch (err) {
-      console.error(`Room ${room.code}: ignored bad message:`, err.message);
+      console.error('Ignored an invalid party message.');
     }
   });
   ws.on('close', () => {
     room.sockets.delete(ws);
+    if (stopping || rooms.get(room.code) !== room) return;
     if (ws.isHost || ws.playerId) activity(room, true);
     if (ws.playerId) room.party.setConnected(ws.playerId, false);
   });
-});
+}
 
 setInterval(() => {
   for (const room of rooms.values()) {

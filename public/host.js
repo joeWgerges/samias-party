@@ -89,7 +89,7 @@ function Lobby({ view }) {
     <${JoinCode} links=${view.links} roomCode=${view.roomCode} />
     <section class="patch guests">
       <div class="guests-top"><h2>${players.length ? (scored ? 'Scores' : `${players.length} at the party`) : 'Waiting for the first guest'}</h2>
-        ${players.length > 0 && view.saveStatus && html`<span class=${`save-status ${view.saveStatus}`} role="status">${view.saveStatus === 'saved' ? 'Scores saved' : view.saveStatus === 'saving' ? 'Saving scores…' : 'Save retrying…'}</span>`}
+        ${players.length > 0 && view.saveStatus && html`<span class=${`save-status ${view.saveStatus}`} role="status">${view.saveStatus === 'saved' ? 'Scores saved' : view.saveStatus === 'saving' ? 'Saving scores…' : view.saveStatus === 'conflict' ? 'Reopen this TV to save' : 'Retrying score save…'}</span>`}
         ${scored && html`<button class="primary crown" onClick=${() => net.send({ t: 'control', do: 'finale', sceneId: view.sceneId })}>Crown the winner</button>`}</div>
       ${players.length > 0 && html`<ul class=${players.length > 12 ? 'many' : ''}>${players.map((p) => html`<li key=${p.id} class=${p.connected ? '' : 'away'}>
         <${Person} p=${p} />
@@ -384,10 +384,10 @@ function App() {
   function connectHost(code, key) {
     net?.stop();
     let count = 0;
-    let rememberedConnection = false;
     let lastRemembered = 0;
+    let backup = savedHost(code)?.backup;
     net = connect(`/ws?room=${encodeURIComponent(code)}&role=tv`, {
-      onOpen: () => { rememberedConnection = false; net.send({ t: 'openTV', key }); },
+      onOpen: () => { lastRemembered = 0; net.send({ t: 'openTV', key, backup }); },
       onStatus: setOnline,
       onDenied: () => { setTVActive(false); forgetHost(code); setStatus('denied'); },
       onNotFound: () => { setTVActive(false); forgetHost(code); setStatus('notfound'); },
@@ -398,11 +398,15 @@ function App() {
         if (msg.t === 'race') paintRace(msg.progress);
         if (msg.t !== 'view') return;
         setTVActive(true);
-        if (!rememberedConnection || Date.now() - lastRemembered > 15 * 60_000) { rememberHost(code, key); rememberedConnection = true; lastRemembered = Date.now(); }
+        if (msg.backup || Date.now() - lastRemembered > 15 * 60_000) {
+          backup = msg.backup ?? backup;
+          rememberHost(code, key, backup);
+          lastRemembered = Date.now();
+        }
         keepFresh(msg.view.version);
         syncClock(msg.view.now);
         const savedAdmin = remembered.get(code);
-        if (!('admin' in msg.view) && savedAdmin) net.send({ t: 'admin', name: savedAdmin });
+        if (!('admin' in msg.view) && !msg.view.saveStatus && savedAdmin) net.send({ t: 'admin', name: savedAdmin });
         if (msg.view.players.length > count) sfx.join();
         count = msg.view.players.length;
         setStatus('ready');
