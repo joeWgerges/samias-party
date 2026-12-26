@@ -7,6 +7,33 @@ const PREFIX = 'samia:activity:v1:';
 // another family's score to make room for analytics.
 const MAX_RECORDS = 500;
 
+// A replacement loads the old server's unfinished game as a closed one.
+// If its last checkpoint lands late, bring across just the uncounted time
+// for that same game and those same seats. The game server owns all scores.
+function mergeLastCheckpoint(base, remote, local) {
+  const initial = base.games[0], final = remote.games[0];
+  if (!initial || initial.endedAt != null || !final || remote.gamesStarted !== base.gamesStarted ||
+      initial.game !== final.game || initial.startedAt !== final.startedAt) return false;
+  const game = local.games.find(g => g.game === initial.game && g.startedAt === initial.startedAt);
+  if (!game || game.endedAt == null || game.playMs !== initial.playMs) return false;
+  const delta = final.playMs - initial.playMs;
+  if (delta < 0 || !Number.isSafeInteger(delta) || remote.playMs !== base.playMs + delta) return false;
+  const durations = new Map(base.players.map(p => [p.seat, p.playMs]));
+  const extra = new Map();
+  for (const p of remote.players) {
+    if (!durations.has(p.seat)) continue;
+    const time = p.playMs - durations.get(p.seat);
+    if (!Number.isSafeInteger(time) || time < 0 || time > delta) return false;
+    extra.set(p.seat, time);
+  }
+  game.playMs += delta;
+  game.endedAt = Math.max(game.endedAt, final.endedAt ?? remote.lastSeenAt);
+  local.playMs += delta;
+  local.lastSeenAt = Math.max(local.lastSeenAt, remote.lastSeenAt);
+  for (const p of local.players) if (extra.get(p.seat)) p.playMs += extra.get(p.seat);
+  return true;
+}
+
 /** A separate, encrypted, best-effort archive. Nothing here writes a room key. */
 export async function dashboardHistory({ store, secret, now = Date.now }) {
   const saved = new Map(), pending = new Map(), writes = new Map(), records = new Map();
@@ -46,10 +73,18 @@ export async function dashboardHistory({ store, secret, now = Date.now }) {
           const current = await store.read(PREFIX + id);
           if (current && current !== next.blob) {
             const remote = codec(id).decode(current);
-            // After a rolling restart the retiring process can finish a
-            // checkpoint between our initial read and the first real join.
+            const latest = pending.get(id);
+            if (!latest) return;
+            if (previous && mergeLastCheckpoint(codec(id).decode(previous), remote, latest.data)) {
+              // Rebase the newest queued snapshot as well. Recheck the
+              // observed value before committing and never add time twice.
+              saved.set(id, current);
+              pending.set(id, pack(id, latest.data));
+              continue;
+            }
             if (remote.lastSeenAt > next.seen || remote.playMs > next.playMs ||
                 remote.gamesStarted > next.count) {
+              if (latest !== next) continue;
               partial = true;
               pending.delete(id);
               break;
@@ -68,6 +103,11 @@ export async function dashboardHistory({ store, secret, now = Date.now }) {
     return task;
   }
 
+  function pack(id, data) {
+    return { data, blob: codec(id).encode(data), expiresAt: data.lastSeenAt + RETENTION_MS,
+      seen: data.lastSeenAt, count: data.gamesStarted, playMs: data.playMs };
+  }
+
   function save(id, data) {
     if (!store) return;
     if (!saved.has(id) && !pending.has(id) && saved.size + pending.size >= MAX_RECORDS) {
@@ -75,9 +115,7 @@ export async function dashboardHistory({ store, secret, now = Date.now }) {
       return;
     }
     try {
-      const blob = codec(id).encode(data);
-      pending.set(id, { blob, expiresAt: data.lastSeenAt + RETENTION_MS, seen: data.lastSeenAt,
-        count: data.gamesStarted, playMs: data.playMs });
+      pending.set(id, pack(id, data));
       void flush(id);
     } catch { partial = true; }
   }
