@@ -61,7 +61,7 @@ export function Slogan({ showDanceFloor = false } = {}) {
       <span class="ny-cast m9"><${Knit} name="dancerCarol" color="#C084FC" /><small>Carol</small></span>
       <span class="ny-cast m10"><${Knit} name="dancerAndrew" color="#2DD4BF" /><small>Andrew</small></span>
       <span class="ny-cast m11"><${Knit} name="dancerFady" color="#F87171" /><small>Fady</small></span>
-      <span class="ny-cast m12"><${Knit} name="dancerAkmal" color="#E11D48" /><small>Akmal</small></span>
+      <span class="ny-cast m12"><i class="ny-knock-tag">knock!</i><${Knit} name="dancerAkmal" color="#E11D48" /><small>Akmal</small></span>
     </div>`}
   </div>`;
 }
