@@ -660,8 +660,8 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .ny-cast.m10 .knit { width: 2.55em; height: 3.25em; animation: ny-moonwalk 1.48s ease-in-out infinite reverse; }
 .ny-cast.m11 .knit { animation: ny-dance-b 1.08s ease-in-out infinite; }
 .ny-cast.m12 { position: relative; }
-.ny-cast.m12 .knit { width: 3.15em; height: 2.85em; animation: ny-akmal-knock 1.6s ease-in-out infinite; transform-origin: 35% 85%; }
-.ny-knock-tag { position: absolute; top: -1.1em; left: .05em; font: 800 .54em Body, sans-serif; font-style: normal; letter-spacing: .04em; color: #FFF3C4; background: rgba(225, 29, 72, .85); border: 1px solid rgba(255, 214, 102, .7); border-radius: 99px; padding: .15em .45em; white-space: nowrap; pointer-events: none; animation: ny-knock-pop 1.6s ease-in-out infinite; }
+.ny-cast.m12 .knit { width: 4.1em; height: 4.1em; animation: ny-akmal-knock 1.6s ease-in-out infinite; transform-origin: 35% 85%; }
+.ny-knock-tag { position: absolute; top: -.35em; left: .2em; font: 800 .54em Body, sans-serif; font-style: normal; letter-spacing: .04em; color: #FFF3C4; background: rgba(225, 29, 72, .85); border: 1px solid rgba(255, 214, 102, .7); border-radius: 99px; padding: .15em .45em; white-space: nowrap; pointer-events: none; animation: ny-knock-pop 1.6s ease-in-out infinite; }
 
 .host .lobby .ny-wrap { align-items: flex-start; gap: 0; }
 .host .lobby .ny-banner { flex-direction: row; gap: .6em; padding: .22em .8em; margin-top: .25em; }
@@ -674,6 +674,7 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .phone .ny-cast .knit { width: 2.05em; height: 2.4em; }
 .phone .ny-cast.m3 .knit { width: 1.55em; height: 1.8em; }
 .phone .ny-cast.m8 .knit, .phone .ny-cast.m10 .knit { width: 2.25em; height: 2.85em; }
+.phone .ny-cast.m12 .knit { width: 3.5em; height: 3.5em; }
 
 .home-icons .knit:nth-child(1) { animation: ny-sway 2.8s ease-in-out infinite; transform-origin: 50% 90%; }
 .home-icons .knit:nth-child(2) { animation: ny-star-pulse 2.2s ease-in-out infinite; filter: drop-shadow(0 0 12px rgba(255, 209, 102, .7)); }
