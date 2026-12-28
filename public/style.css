@@ -588,3 +588,95 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .home-card .join-tv-link { position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; gap: .55em; color: var(--pine); text-underline-offset: .18em; font-weight: 700; font-size: 1.05em; min-height: 2.45em; margin: -.55em 0 -.28em; }
 .home-card .join-tv-link:hover { color: var(--wool); }
 .home-card .join-tv-link:focus-visible { outline: 3px solid var(--pine); border-radius: 6px; }
+
+/* Playful New Year greeting lights & animations */
+.ny-banner { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: .38em; padding: .5em 1.15em .55em; border-radius: 999px; background: linear-gradient(135deg, rgba(255, 214, 102, .16), rgba(255, 107, 107, .12), rgba(110, 231, 183, .14)); border: 1.5px solid rgba(255, 214, 102, .45); box-shadow: 0 0 22px rgba(255, 209, 102, .22), inset 0 1px 0 rgba(255, 255, 255, .25); cursor: pointer; user-select: none; max-width: 100%; overflow: visible; animation: ny-glow 3.4s ease-in-out infinite; }
+.ny-lights { display: flex; align-items: center; justify-content: center; gap: .65em; position: relative; padding: 0 .4em; }
+.ny-lights::before { content: ''; position: absolute; left: .2em; right: .2em; top: 50%; height: 1.5px; background: rgba(255, 235, 175, .35); border-radius: 99px; }
+.ny-bulb { position: relative; width: .48em; height: .48em; border-radius: 50%; background: var(--c); box-shadow: 0 0 .55em var(--c), 0 0 1.1em var(--c); animation: ny-twinkle 1.6s ease-in-out infinite; animation-delay: var(--d); }
+.ny-row { display: inline-flex; align-items: center; justify-content: center; gap: .4em; flex-wrap: wrap; line-height: 1.25; }
+.ny-text { background: linear-gradient(90deg, #FFF3C4 0%, #FFD166 28%, #FFF8E1 50%, #FFD166 72%, #FFF3C4 100%); background-size: 220% auto; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 18px rgba(255, 209, 102, .35); animation: ny-shimmer 4.2s linear infinite; }
+.ny-popper, .ny-dancer { display: inline-block; font-size: 1.15em; line-height: 1; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .25)); }
+.ny-popper-l { transform-origin: 20% 80%; animation: ny-pop-left 2.4s ease-in-out infinite; }
+.ny-dancer { transform-origin: 50% 90%; animation: ny-dance 1.3s ease-in-out infinite; }
+.ny-popper-r { transform-origin: 50% 70%; animation: ny-wiggle 2.1s ease-in-out infinite; }
+.ny-burst { position: absolute; inset: 0; pointer-events: none; }
+.ny-spark { position: absolute; font-style: normal; font-size: .78em; color: #FFE58F; text-shadow: 0 0 8px #FFD166; opacity: 0; animation: ny-float 3.2s ease-in-out infinite; }
+.ny-spark.s1 { left: 4%; top: -28%; animation-delay: 0s; }
+.ny-spark.s2 { left: 22%; bottom: -26%; animation-delay: .6s; color: #FF9EBB; }
+.ny-spark.s3 { left: 50%; top: -32%; animation-delay: 1.1s; color: #9BF6FF; }
+.ny-spark.s4 { right: 20%; top: -26%; animation-delay: 1.7s; }
+.ny-spark.s5 { right: 4%; bottom: -24%; animation-delay: 2.2s; color: #A7F3D0; }
+.ny-spark.s6 { left: 36%; top: -24%; animation-delay: 2.6s; color: #FDE047; }
+.ny-popped .ny-spark { animation: ny-burst-pop .95s cubic-bezier(.16, .84, .32, 1) forwards, ny-float 3.2s ease-in-out 1s infinite; }
+
+.host .lobby .ny-banner { flex-direction: row; gap: .6em; padding: .22em .8em; margin-top: .25em; }
+.host .lobby .ny-lights { gap: .4em; padding: 0; }
+.host .lobby .ny-lights::before { display: none; }
+.host .lobby .ny-bulb { width: .42em; height: .42em; }
+.phone .ny-banner { border-radius: 18px; padding: .48em .85em; }
+
+.home-icons .knit:nth-child(1) { animation: ny-sway 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
+.home-icons .knit:nth-child(2) { animation: ny-star-pulse 2.4s ease-in-out infinite; filter: drop-shadow(0 0 10px rgba(255, 209, 102, .6)); }
+.home-icons .knit:nth-child(3) { animation: ny-husky-hop 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
+
+@keyframes ny-glow {
+  0%, 100% { box-shadow: 0 0 16px rgba(255, 209, 102, .2), inset 0 1px 0 rgba(255, 255, 255, .25); }
+  50% { box-shadow: 0 0 28px rgba(255, 209, 102, .42), 0 0 46px rgba(255, 107, 107, .16), inset 0 1px 0 rgba(255, 255, 255, .35); }
+}
+@keyframes ny-twinkle {
+  0%, 100% { opacity: .45; transform: scale(.82); filter: brightness(.85); }
+  50% { opacity: 1; transform: scale(1.22); filter: brightness(1.35); }
+}
+@keyframes ny-shimmer {
+  0% { background-position: 0% center; }
+  100% { background-position: 220% center; }
+}
+@keyframes ny-pop-left {
+  0%, 60%, 100% { transform: rotate(0deg) scale(1); }
+  70% { transform: rotate(-22deg) scale(.92); }
+  82% { transform: rotate(18deg) scale(1.25) translateY(-3px); }
+  92% { transform: rotate(-6deg) scale(1.05); }
+}
+@keyframes ny-dance {
+  0%, 100% { transform: translateY(0) rotate(-10deg) scale(1); }
+  25% { transform: translateY(-5px) rotate(12deg) scale(1.1); }
+  50% { transform: translateY(0) rotate(-12deg) scale(1); }
+  75% { transform: translateY(-4px) rotate(10deg) scale(1.08); }
+}
+@keyframes ny-wiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(14deg) scale(1.12); }
+  40% { transform: rotate(-12deg) scale(1.06); }
+  60% { transform: rotate(8deg) scale(1.1); }
+  80% { transform: rotate(-4deg) scale(1); }
+}
+@keyframes ny-float {
+  0%, 100% { opacity: 0; transform: translateY(4px) scale(.6) rotate(0deg); }
+  45% { opacity: 1; transform: translateY(-6px) scale(1.15) rotate(20deg); }
+  80% { opacity: 0; transform: translateY(-12px) scale(.7) rotate(40deg); }
+}
+@keyframes ny-burst-pop {
+  0% { opacity: 1; transform: translate(0, 6px) scale(.5) rotate(0deg); }
+  55% { opacity: 1; transform: translate(0, -18px) scale(1.5) rotate(140deg); }
+  100% { opacity: 0; transform: translate(0, -28px) scale(.4) rotate(240deg); }
+}
+@keyframes ny-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes ny-star-pulse {
+  0%, 100% { transform: scale(1) rotate(-6deg); filter: drop-shadow(0 0 8px rgba(255, 209, 102, .45)); }
+  50% { transform: scale(1.14) rotate(6deg); filter: drop-shadow(0 0 18px rgba(255, 229, 143, .95)); }
+}
+@keyframes ny-husky-hop {
+  0%, 65%, 100% { transform: translateY(0) rotate(0deg); }
+  75% { transform: translateY(-10px) rotate(-8deg); }
+  85% { transform: translateY(0) rotate(5deg); }
+  92% { transform: translateY(-5px) rotate(-3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-banner, .ny-bulb, .ny-text, .ny-popper, .ny-dancer, .ny-spark, .home-icons .knit { animation: none !important; }
+  .ny-text { color: var(--gold); background: none; }
+}

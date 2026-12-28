@@ -5,7 +5,33 @@ import { PICTURE_GAMES } from '/picture-catalog.js';
 import { MODES, findMode } from '/modes.js';
 
 export const BRAND_TITLE = "Samia's Party";
-export const BRAND_SLOGAN = 'Merry Christmas for all of you from Queena - Gracie - Valia - Joe';
+export const BRAND_SLOGAN = 'Queena - Gracie - Valia - Joe wish you a Happy New Year!';
+
+const NY_LIGHTS = ['#FFD166', '#FF6B6B', '#6EE7B7', '#60A5FA', '#F472B6', '#FDE047', '#FB923C', '#A78BFA'];
+
+export function Slogan() {
+  const [pop, setPop] = useState(0);
+  const triggerPop = () => setPop((n) => n + 1);
+  return html`<div class=${`slogan ny-banner${pop ? ' ny-popped' : ''}`} onClick=${triggerPop} title="Tap for a New Year sparkle!">
+    <span class="ny-lights" aria-hidden="true">
+      ${NY_LIGHTS.map((color, i) => html`<i key=${i} class="ny-bulb" style=${`--c:${color};--d:${(i * 0.22).toFixed(2)}s`}></i>`)}
+    </span>
+    <span class="ny-row">
+      <span class="ny-popper ny-popper-l" aria-hidden="true">🎉</span>
+      <span class="ny-text">${BRAND_SLOGAN}</span>
+      <span class="ny-dancer" aria-hidden="true">🕺</span>
+      <span class="ny-popper ny-popper-r" aria-hidden="true">🥳</span>
+    </span>
+    <span key=${pop} class="ny-burst" aria-hidden="true">
+      <i class="ny-spark s1">✦</i>
+      <i class="ny-spark s2">★</i>
+      <i class="ny-spark s3">✦</i>
+      <i class="ny-spark s4">✨</i>
+      <i class="ny-spark s5">★</i>
+      <i class="ny-spark s6">✦</i>
+    </span>
+  </div>`;
+}
 
 export function apiBase() {
   const configured = window.SAMIAS_PARTY_CONFIG?.serverUrl;
