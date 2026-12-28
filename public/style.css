@@ -660,9 +660,6 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .ny-cast.m9 .knit { animation: ny-hop-spin 1.38s ease-in-out infinite; }
 .ny-cast.m10 .knit { width: 2.55em; height: 3.25em; animation: ny-moonwalk 1.48s ease-in-out infinite reverse; }
 .ny-cast.m11 .knit { animation: ny-dance-b 1.08s ease-in-out infinite; }
-.ny-cast.m12 { position: relative; }
-.ny-cast.m12 .knit { width: 3.45em; height: 3.45em; animation: ny-akmal-knock 1.6s ease-in-out infinite; transform-origin: 35% 85%; }
-.ny-knock-tag { position: absolute; z-index: 3; top: -1.25em; left: -.1em; font: 800 .58em Body, sans-serif; font-style: normal; letter-spacing: .04em; color: #FFF8E1; background: #E11D48; border: 1.5px solid #FFD166; box-shadow: 0 2px 10px rgba(0, 0, 0, .45); border-radius: 99px; padding: .18em .52em; white-space: nowrap; pointer-events: none; animation: ny-knock-pop 1.6s ease-in-out infinite; }
 
 .host .lobby .ny-wrap { align-items: flex-start; gap: 0; }
 .host .lobby .ny-banner { flex-direction: row; gap: .6em; padding: .22em .8em; margin-top: .25em; }
@@ -675,7 +672,6 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .phone .ny-cast .knit { width: 2.05em; height: 2.4em; }
 .phone .ny-cast.m3 .knit { width: 1.55em; height: 1.8em; }
 .phone .ny-cast.m8 .knit, .phone .ny-cast.m10 .knit { width: 2.25em; height: 2.85em; }
-.phone .ny-cast.m12 .knit { width: 2.95em; height: 2.95em; }
 
 .home-icons .knit:nth-child(1) { animation: ny-sway 2.8s ease-in-out infinite; transform-origin: 50% 90%; }
 .home-icons .knit:nth-child(2) { animation: ny-star-pulse 2.2s ease-in-out infinite; filter: drop-shadow(0 0 12px rgba(255, 209, 102, .7)); }
@@ -776,19 +772,6 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
   72% { transform: translateY(-12px) rotate(-10deg); }
   84% { transform: translateY(0) rotate(6deg); }
   92% { transform: translateY(-6px) rotate(-4deg); }
-}
-@keyframes ny-akmal-knock {
-  0%, 100% { transform: translateX(0) rotate(0deg); }
-  18% { transform: translateX(-3px) rotate(-4deg) scale(1.03); }
-  28% { transform: translateX(2px) rotate(2deg); }
-  42% { transform: translateX(-3px) rotate(-4deg) scale(1.03); }
-  54% { transform: translateX(3px) rotate(4deg) translateY(-3px); }
-  75% { transform: translateX(0) rotate(0deg); }
-}
-@keyframes ny-knock-pop {
-  0%, 14%, 56%, 100% { opacity: 0; transform: translateY(4px) scale(.6) rotate(-8deg); }
-  22%, 46% { opacity: 1; transform: translateY(-2px) scale(1.08) rotate(-4deg); }
-  34% { opacity: .85; transform: translateY(0) scale(.95) rotate(2deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {

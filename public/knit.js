@@ -44,7 +44,6 @@ const CHARTS = {
   dancerCarol: ['....y.y....', '....ryr....', '..kkkkkkk..', '..kkssskk..', '..ksksksk..', '..kkssskk..', '.#..###..#.', '.##.####.#.', '...#####...', '..#######..', '..#######..', '...k...k...', '..kk...kk..'],
   dancerAndrew: ['.....y.....', '....iyr....', '..b.bbb.b..', '...sssss...', '...sksks...', '...sssss...', '....###..#.', '.#.####.##.', '...#####...', '...#yyy#...', '...kk.kk...', '..kk...kk..', '..kk...kk..'],
   dancerFady: ['.....w.....', '....ryr....', '...bbbbb...', '...sssss...', '...sksks...', '...sssss...', '.#..###..#.', '.##.###.##.', '...#####...', '...#www#...', '...kk.kk...', '..kk...kk..', '..kk...kk..'],
-  dancerAkmal: ['.bbbbbbb.......', '.bkkkkkb.......', '.bk...kb.kkkkk.', '.bkkkkkbkkkkkkk', '.b.....b..sssss', '.b.....b.skkskk', '.bbbbbbb.sskkks', '.b....yb..sssss', '.b...ybs.#####.', '.bkkkkkb#######', '.bk..ykb#######', '.bk...kb##y####', '.bkkkkkb.######', '.b.....b..kk.kk', '.bbbbbbb.kk..kk'],
   partyPopper: ['...y...r...', '.i...w...y.', '....r..i...', '..y..w.....', '....###....', '...#y#y#...', '..####y##..', '..##y###...', '.#y####....', '.####......', '.##........'],
   discoBall: ['.....w.....', '...wiyiw...', '..iw#w#wi..', '.w#iwywi#w.', '.iwyw#wywi.', '.w#w#y#w#w.', '.iwyw#wywi.', '.w#iwywi#w.', '..iw#w#wi..', '...wiyiw...', '.....w.....'],
   firework: ['.....y.....', '.r...y...i.', '..r..w..i..', '...y.w.y...', '....wyw....', 'ywwyyrywwiy', '....wyw....', '...y.w.y...', '..i..w..r..', '.i...y...r.', '.....y.....'],
