@@ -659,6 +659,7 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .ny-cast.m9 .knit { animation: ny-hop-spin 1.38s ease-in-out infinite; }
 .ny-cast.m10 .knit { animation: ny-moonwalk 1.48s ease-in-out infinite reverse; }
 .ny-cast.m11 .knit { animation: ny-dance-b 1.08s ease-in-out infinite; }
+.ny-cast.m12 .knit { width: 2.75em; height: 2.85em; animation: ny-akmal-bounce 1.2s ease-in-out infinite; transform-origin: 50% 90%; }
 
 .host .lobby .ny-wrap { align-items: flex-start; gap: 0; }
 .host .lobby .ny-banner { flex-direction: row; gap: .6em; padding: .22em .8em; margin-top: .25em; }
@@ -769,6 +770,12 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
   72% { transform: translateY(-12px) rotate(-10deg); }
   84% { transform: translateY(0) rotate(6deg); }
   92% { transform: translateY(-6px) rotate(-4deg); }
+}
+@keyframes ny-akmal-bounce {
+  0%, 100% { transform: translateY(0) scaleX(1.06) scaleY(.94) rotate(-6deg); }
+  30% { transform: translateY(-9px) scaleX(.95) scaleY(1.08) rotate(8deg); }
+  55% { transform: translateY(0) scaleX(1.1) scaleY(.91) rotate(-4deg); }
+  80% { transform: translateY(-6px) scaleX(.98) scaleY(1.05) rotate(6deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
