@@ -650,7 +650,7 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .ny-disco .knit { width: 2.15em; height: 2.15em; object-fit: contain; animation: ny-disco-spin 2.6s ease-in-out infinite; filter: drop-shadow(0 0 12px rgba(255, 229, 143, .85)); }
 .ny-cast.m1 .knit { width: 2.1em; height: 2.1em; animation: ny-wiggle 2s ease-in-out infinite; }
 .ny-cast.m2 .knit { animation: ny-dance-a 1.05s ease-in-out infinite; }
-.ny-cast.m3 .knit { animation: ny-hop-spin 1.45s ease-in-out infinite; }
+.ny-cast.m3 .knit { width: 1.75em; height: 2.05em; animation: ny-hop-spin 1.45s ease-in-out infinite; }
 .ny-cast.m4 .knit { animation: ny-dance-b 1.15s ease-in-out infinite; }
 .ny-cast.m5 .knit { animation: ny-moonwalk 1.55s ease-in-out infinite; }
 .ny-cast.m6 .knit { width: 2.1em; height: 2.1em; animation: ny-husky-hop 1.9s ease-in-out infinite; }
@@ -672,6 +672,7 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .phone .ny-banner { border-radius: 18px; padding: .48em .85em; }
 .phone .ny-dance-floor { gap: .5em; padding: .4em .75em; font-size: .84em; }
 .phone .ny-cast .knit { width: 2.05em; height: 2.4em; }
+.phone .ny-cast.m3 .knit { width: 1.55em; height: 1.8em; }
 .phone .ny-cast.m8 .knit, .phone .ny-cast.m10 .knit { width: 2.25em; height: 2.85em; }
 
 .home-icons .knit:nth-child(1) { animation: ny-sway 2.8s ease-in-out infinite; transform-origin: 50% 90%; }
