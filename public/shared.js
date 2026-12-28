@@ -47,9 +47,11 @@ export function Slogan({ showDanceFloor = false } = {}) {
       </span>
     </div>
     ${showDanceFloor && html`<div class="ny-dance-floor" aria-hidden="true" onClick=${triggerPop}>
-      <span class="ny-floor-light fl-1"></span>
-      <span class="ny-floor-light fl-2"></span>
-      <span class="ny-floor-light fl-3"></span>
+      <span class="ny-floor-lights">
+        <span class="ny-floor-light fl-1"></span>
+        <span class="ny-floor-light fl-2"></span>
+        <span class="ny-floor-light fl-3"></span>
+      </span>
       <span class="ny-cast m1"><${Knit} name="snowman" color="#FFF8EA" /></span>
       <span class="ny-cast m6"><${Knit} name="husky" color="#F7ECD6" /><small>Kimo</small></span>
       <span class="ny-cast m2"><${Knit} name="dancerQueena" color="#F472B6" /><small>Queena</small></span>
