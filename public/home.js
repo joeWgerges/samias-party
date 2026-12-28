@@ -76,8 +76,8 @@ function Home() {
       <header class="home-hero">
         <div class="ny-ambient" aria-hidden="true">
           <i class="ny-orb o1"></i><i class="ny-orb o2"></i><i class="ny-orb o3"></i><i class="ny-orb o4"></i>
-          <i class="ny-twinkle t1">✦</i><i class="ny-twinkle t2">★</i><i class="ny-twinkle t3">✨</i>
-          <i class="ny-twinkle t4">✦</i><i class="ny-twinkle t5">★</i><i class="ny-twinkle t6">✨</i>
+          <i class="ny-twinkle t1">✦</i><i class="ny-twinkle t2">★</i><i class="ny-twinkle t3">✦</i>
+          <i class="ny-twinkle t4">★</i><i class="ny-twinkle t5">✦</i><i class="ny-twinkle t6">★</i>
         </div>
         <div class="home-icons" aria-hidden="true">
           <${Knit} name="tree" color="#F7ECD6" />

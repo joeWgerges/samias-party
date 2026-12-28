@@ -31,35 +31,33 @@ export function Slogan({ showDanceFloor = false } = {}) {
         ${NY_LIGHTS.map((color, i) => html`<i key=${i} class="ny-bulb" style=${`--c:${color};--d:${(i * 0.2).toFixed(2)}s`}></i>`)}
       </span>
       <span class="ny-row">
-        <span class="ny-popper ny-popper-l" aria-hidden="true">🎉</span>
-        <span class="ny-dancer ny-dancer-a" aria-hidden="true">💃</span>
+        <span class="ny-popper ny-popper-l" aria-hidden="true"><${Knit} name="partyPopper" color="#E8B23A" /></span>
         <span class="ny-text">${BRAND_SLOGAN}</span>
-        <span class="ny-dancer ny-dancer-b" aria-hidden="true">🕺</span>
-        <span class="ny-popper ny-popper-r" aria-hidden="true">🥳</span>
+        <span class="ny-popper ny-popper-r" aria-hidden="true"><${Knit} name="firework" color="#E8B23A" /></span>
       </span>
       <span key=${pop} class="ny-burst" aria-hidden="true">
         <i class="ny-spark s1">✦</i>
         <i class="ny-spark s2">★</i>
         <i class="ny-spark s3">✦</i>
-        <i class="ny-spark s4">✨</i>
-        <i class="ny-spark s5">★</i>
-        <i class="ny-spark s6">✦</i>
-        <i class="ny-spark s7">🎆</i>
-        <i class="ny-spark s8">✨</i>
+        <i class="ny-spark s4">★</i>
+        <i class="ny-spark s5">✦</i>
+        <i class="ny-spark s6">★</i>
+        <i class="ny-spark s7">✦</i>
+        <i class="ny-spark s8">★</i>
       </span>
     </div>
     ${showDanceFloor && html`<div class="ny-dance-floor" aria-hidden="true" onClick=${triggerPop}>
       <span class="ny-floor-light fl-1"></span>
       <span class="ny-floor-light fl-2"></span>
       <span class="ny-floor-light fl-3"></span>
-      <span class="ny-move m1">🎊</span>
-      <span class="ny-move m2">💃</span>
-      <span class="ny-move m3">🕺</span>
-      <span class="ny-disco">🪩</span>
-      <span class="ny-move m4">🥳</span>
-      <span class="ny-move m5">💃</span>
-      <span class="ny-move m6">🕺</span>
-      <span class="ny-move m7">🎆</span>
+      <span class="ny-cast m1"><${Knit} name="snowman" color="#FFF8EA" /></span>
+      <span class="ny-cast m2"><${Knit} name="dancerQueena" color="#F472B6" /><small>Queena</small></span>
+      <span class="ny-cast m3"><${Knit} name="dancerGracie" color="#FBBF24" /><small>Gracie</small></span>
+      <span class="ny-disco"><${Knit} name="discoBall" color="#A78BFA" /></span>
+      <span class="ny-cast m4"><${Knit} name="dancerValia" color="#34D399" /><small>Valia</small></span>
+      <span class="ny-cast m5"><${Knit} name="dancerJoe" color="#60A5FA" /><small>Joe</small></span>
+      <span class="ny-cast m6"><${Knit} name="husky" color="#F7ECD6" /></span>
+      <span class="ny-cast m7"><${Knit} name="gingerbread" color="#D98A4E" /></span>
     </div>`}
   </div>`;
 }
