@@ -1,7 +1,7 @@
 import { MAX_TVS, MAX_PLAYERS } from '/room-limits.js';
 import { html, render, useState, useEffect } from '/vendor/preact.js';
 import { dressPage } from '/knit.js';
-import { BRAND_TITLE, Slogan, RULES, Knit, apiUrl, normalizeRoom, savedHost, forgetHost } from '/shared.js';
+import { BRAND_TITLE, Slogan, PartyLights, RULES, Knit, apiUrl, normalizeRoom, savedHost, forgetHost } from '/shared.js';
 
 dressPage();
 
@@ -71,15 +71,21 @@ function Home() {
 
   return html`<div class="home-shell">
     <div class="home-band" aria-hidden="true"></div>
+    <${PartyLights} />
     <main class="home">
       <header class="home-hero">
+        <div class="ny-ambient" aria-hidden="true">
+          <i class="ny-orb o1"></i><i class="ny-orb o2"></i><i class="ny-orb o3"></i><i class="ny-orb o4"></i>
+          <i class="ny-twinkle t1">✦</i><i class="ny-twinkle t2">★</i><i class="ny-twinkle t3">✨</i>
+          <i class="ny-twinkle t4">✦</i><i class="ny-twinkle t5">★</i><i class="ny-twinkle t6">✨</i>
+        </div>
         <div class="home-icons" aria-hidden="true">
           <${Knit} name="tree" color="#F7ECD6" />
           <${Knit} name="star" color="#E8B23A" />
           <${Knit} name="husky" color="#F7ECD6" />
         </div>
         <h1>${BRAND_TITLE}</h1>
-        <${Slogan} />
+        <${Slogan} showDanceFloor=${true} />
         <p class="home-sub">One room code connects up to ${MAX_TVS} TVs and ${MAX_PLAYERS} players, even in different homes.</p>
       </header>
 

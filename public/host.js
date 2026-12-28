@@ -3,7 +3,7 @@ import { unlockCues } from '/picture-audio.js';
 import { pictureScene, PictureScreen } from '/picture-games.js';
 import { html, render, useState, useEffect, useRef } from '/vendor/preact.js';
 import { dressPage, knit, knitCanvas } from '/knit.js';
-import { BRAND_TITLE, Slogan, apiUrl, roomFromLocation, savedHost, rememberHost, forgetHost, connect, syncClock, useSeconds, useTVPage, Timer, Knit, Person, Steps, ModePicker, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
+import { BRAND_TITLE, Slogan, PartyLights, apiUrl, roomFromLocation, savedHost, rememberHost, forgetHost, connect, syncClock, useSeconds, useTVPage, Timer, Knit, Person, Steps, ModePicker, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
 import { live, Snow, SnowResults, Duel, DuelResults, Tug, TugResults } from '/arena-tv.js';
 import { Slice, SliceResults, Flick, FlickResults } from '/swipe-tv.js';
 import { PresentTV } from '/present-tv.js';
@@ -91,6 +91,7 @@ function Lobby({ view, onLeave }) {
   const visible = expanded ? players : page.items;
   return html`<main class="lobby">
     <header>
+      <${PartyLights} compact=${true} />
       <h1>${BRAND_TITLE}</h1>
       <${Slogan} />
       ${view.screenOnly ? html`<${ScreenBadge} onLeave=${onLeave} />` : html`<${ScreenSharing} view=${view} send=${msg => net.send(msg)} />`}

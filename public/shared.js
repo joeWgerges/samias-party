@@ -8,28 +8,59 @@ export const BRAND_TITLE = "Samia's Party";
 export const BRAND_SLOGAN = 'Queena - Gracie - Valia - Joe wish you a Happy New Year!';
 
 const NY_LIGHTS = ['#FFD166', '#FF6B6B', '#6EE7B7', '#60A5FA', '#F472B6', '#FDE047', '#FB923C', '#A78BFA'];
+const GARLAND_BULBS = Array.from({ length: 18 }, (_, i) => ({
+  color: NY_LIGHTS[i % NY_LIGHTS.length],
+  delay: (i * 0.17).toFixed(2),
+  dip: [0, 5, 8, 5, 0, 4, 8, 4, 0][i % 9],
+}));
 
-export function Slogan() {
+export function PartyLights({ compact = false } = {}) {
+  return html`<div class=${`ny-garland${compact ? ' compact' : ''}`} aria-hidden="true">
+    ${GARLAND_BULBS.map((b, i) => html`<span key=${i} class="ny-garland-drop" style=${`--dip:${b.dip}px`}>
+      <i class="ny-garland-bulb" style=${`--c:${b.color};--d:${b.delay}s`}></i>
+    </span>`)}
+  </div>`;
+}
+
+export function Slogan({ showDanceFloor = false } = {}) {
   const [pop, setPop] = useState(0);
   const triggerPop = () => setPop((n) => n + 1);
-  return html`<div class=${`slogan ny-banner${pop ? ' ny-popped' : ''}`} onClick=${triggerPop} title="Tap for a New Year sparkle!">
-    <span class="ny-lights" aria-hidden="true">
-      ${NY_LIGHTS.map((color, i) => html`<i key=${i} class="ny-bulb" style=${`--c:${color};--d:${(i * 0.22).toFixed(2)}s`}></i>`)}
-    </span>
-    <span class="ny-row">
-      <span class="ny-popper ny-popper-l" aria-hidden="true">🎉</span>
-      <span class="ny-text">${BRAND_SLOGAN}</span>
-      <span class="ny-dancer" aria-hidden="true">🕺</span>
-      <span class="ny-popper ny-popper-r" aria-hidden="true">🥳</span>
-    </span>
-    <span key=${pop} class="ny-burst" aria-hidden="true">
-      <i class="ny-spark s1">✦</i>
-      <i class="ny-spark s2">★</i>
-      <i class="ny-spark s3">✦</i>
-      <i class="ny-spark s4">✨</i>
-      <i class="ny-spark s5">★</i>
-      <i class="ny-spark s6">✦</i>
-    </span>
+  return html`<div class=${`slogan ny-wrap${showDanceFloor ? ' with-floor' : ''}`}>
+    <div class=${`ny-banner${pop ? ' ny-popped' : ''}`} onClick=${triggerPop} title="Tap for a New Year sparkle!">
+      <span class="ny-lights" aria-hidden="true">
+        ${NY_LIGHTS.map((color, i) => html`<i key=${i} class="ny-bulb" style=${`--c:${color};--d:${(i * 0.2).toFixed(2)}s`}></i>`)}
+      </span>
+      <span class="ny-row">
+        <span class="ny-popper ny-popper-l" aria-hidden="true">🎉</span>
+        <span class="ny-dancer ny-dancer-a" aria-hidden="true">💃</span>
+        <span class="ny-text">${BRAND_SLOGAN}</span>
+        <span class="ny-dancer ny-dancer-b" aria-hidden="true">🕺</span>
+        <span class="ny-popper ny-popper-r" aria-hidden="true">🥳</span>
+      </span>
+      <span key=${pop} class="ny-burst" aria-hidden="true">
+        <i class="ny-spark s1">✦</i>
+        <i class="ny-spark s2">★</i>
+        <i class="ny-spark s3">✦</i>
+        <i class="ny-spark s4">✨</i>
+        <i class="ny-spark s5">★</i>
+        <i class="ny-spark s6">✦</i>
+        <i class="ny-spark s7">🎆</i>
+        <i class="ny-spark s8">✨</i>
+      </span>
+    </div>
+    ${showDanceFloor && html`<div class="ny-dance-floor" aria-hidden="true" onClick=${triggerPop}>
+      <span class="ny-floor-light fl-1"></span>
+      <span class="ny-floor-light fl-2"></span>
+      <span class="ny-floor-light fl-3"></span>
+      <span class="ny-move m1">🎊</span>
+      <span class="ny-move m2">💃</span>
+      <span class="ny-move m3">🕺</span>
+      <span class="ny-disco">🪩</span>
+      <span class="ny-move m4">🥳</span>
+      <span class="ny-move m5">💃</span>
+      <span class="ny-move m6">🕺</span>
+      <span class="ny-move m7">🎆</span>
+    </div>`}
   </div>`;
 }
 

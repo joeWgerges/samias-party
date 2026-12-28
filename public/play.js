@@ -10,7 +10,7 @@ import { RescuePhone } from '/rescue-phone.js';
 import { CluePhone, ReadQuestion } from '/bible.js';
 import { JoesPhone } from '/joes.js';
 import { INKS, INK_NAMES, SIZES, SHEET, PAPER, inkStroke } from '/ink.js';
-import { BRAND_TITLE, Slogan, apiUrl, roomFromLocation, normalizeRoom, connect, syncClock, useSeconds, Timer, Knit, Person, Steps, ModePicker, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
+import { BRAND_TITLE, Slogan, PartyLights, apiUrl, roomFromLocation, normalizeRoom, connect, syncClock, useSeconds, Timer, Knit, Person, Steps, ModePicker, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
 
 dressPage();
 const tokenKey = (code) => `samia-token:${code}`;
@@ -62,8 +62,9 @@ function Join({ roomCode, error, onEnterRoom }) {
 
   const shownError = localError || error;
   return html`<main class="screen join-form">
+    <${PartyLights} compact=${true} />
     <h1>${BRAND_TITLE}</h1>
-    <${Slogan} />
+    <${Slogan} showDanceFloor=${true} />
     <form class="patch" onSubmit=${submit}>
       ${roomCode
         ? html`<div class="room-pill"><span>Room <b>${roomCode}</b></span><a href="/">Switch room</a></div>`
