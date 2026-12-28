@@ -53,11 +53,14 @@ export function Slogan({ showDanceFloor = false } = {}) {
       <span class="ny-cast m1"><${Knit} name="snowman" color="#FFF8EA" /></span>
       <span class="ny-cast m2"><${Knit} name="dancerQueena" color="#F472B6" /><small>Queena</small></span>
       <span class="ny-cast m3"><${Knit} name="dancerGracie" color="#FBBF24" /><small>Gracie</small></span>
-      <span class="ny-disco"><${Knit} name="discoBall" color="#A78BFA" /></span>
       <span class="ny-cast m4"><${Knit} name="dancerValia" color="#34D399" /><small>Valia</small></span>
       <span class="ny-cast m5"><${Knit} name="dancerJoe" color="#60A5FA" /><small>Joe</small></span>
-      <span class="ny-cast m6"><${Knit} name="husky" color="#F7ECD6" /></span>
-      <span class="ny-cast m7"><${Knit} name="gingerbread" color="#D98A4E" /></span>
+      <span class="ny-disco"><${Knit} name="discoBall" color="#A78BFA" /></span>
+      <span class="ny-cast m8"><${Knit} name="dancerWaseem" color="#FB923C" /><small>Waseem</small></span>
+      <span class="ny-cast m9"><${Knit} name="dancerCarol" color="#C084FC" /><small>Carol</small></span>
+      <span class="ny-cast m10"><${Knit} name="dancerAndrew" color="#2DD4BF" /><small>Andrew</small></span>
+      <span class="ny-cast m11"><${Knit} name="dancerFady" color="#F87171" /><small>Fady</small></span>
+      <span class="ny-cast m6"><${Knit} name="husky" color="#F7ECD6" /><small>Kimo</small></span>
     </div>`}
   </div>`;
 }

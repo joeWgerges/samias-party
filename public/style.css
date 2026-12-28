@@ -655,6 +655,10 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
 .ny-cast.m5 .knit { animation: ny-moonwalk 1.55s ease-in-out infinite; }
 .ny-cast.m6 .knit { width: 2.1em; height: 2.1em; animation: ny-husky-hop 1.9s ease-in-out infinite; }
 .ny-cast.m7 .knit { width: 2.1em; height: 2.1em; animation: ny-dance-a 1.25s ease-in-out infinite reverse; }
+.ny-cast.m8 .knit { animation: ny-dance-a 1.12s ease-in-out infinite; }
+.ny-cast.m9 .knit { animation: ny-hop-spin 1.38s ease-in-out infinite; }
+.ny-cast.m10 .knit { animation: ny-moonwalk 1.48s ease-in-out infinite reverse; }
+.ny-cast.m11 .knit { animation: ny-dance-b 1.08s ease-in-out infinite; }
 
 .host .lobby .ny-wrap { align-items: flex-start; gap: 0; }
 .host .lobby .ny-banner { flex-direction: row; gap: .6em; padding: .22em .8em; margin-top: .25em; }
