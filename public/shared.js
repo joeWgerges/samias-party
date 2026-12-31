@@ -52,17 +52,30 @@ export function Slogan({ showDanceFloor = false } = {}) {
         <span class="ny-floor-light fl-2"></span>
         <span class="ny-floor-light fl-3"></span>
       </span>
-      <span class="ny-cast m1"><${Knit} name="snowman" color="#FFF8EA" /></span>
-      <span class="ny-cast m6"><${Knit} name="husky" color="#F7ECD6" /><small>Kimo</small></span>
-      <span class="ny-cast m2"><${Knit} name="dancerQueena" color="#F472B6" /><small>Queena</small></span>
-      <span class="ny-cast m3"><${Knit} name="dancerGracie" color="#FBBF24" /><small>Gracie</small></span>
-      <span class="ny-cast m4"><${Knit} name="dancerValia" color="#34D399" /><small>Valia</small></span>
-      <span class="ny-cast m5"><${Knit} name="dancerJoe" color="#60A5FA" /><small>Joe</small></span>
-      <span class="ny-disco"><${Knit} name="discoBall" color="#A78BFA" /></span>
-      <span class="ny-cast m8"><${Knit} name="dancerWaseem" color="#FB923C" /><small>Waseem</small></span>
-      <span class="ny-cast m9"><${Knit} name="dancerCarol" color="#C084FC" /><small>Carol</small></span>
-      <span class="ny-cast m10"><${Knit} name="dancerAndrew" color="#2DD4BF" /><small>Andrew</small></span>
-      <span class="ny-cast m11"><${Knit} name="dancerFady" color="#F87171" /><small>Fady</small></span>
+      <span class="ny-family">
+        <span class="ny-cast m1"><${Knit} name="snowman" color="#FFF8EA" /></span>
+        <span class="ny-cast m6"><${Knit} name="husky" color="#F7ECD6" /><small>Kimo</small></span>
+        <span class="ny-cast m2"><${Knit} name="dancerQueena" color="#F472B6" /><small>Queena</small></span>
+        <span class="ny-cast m3"><${Knit} name="dancerGracie" color="#FBBF24" /><small>Gracie</small></span>
+        <span class="ny-cast m4"><${Knit} name="dancerValia" color="#34D399" /><small>Valia</small></span>
+        <span class="ny-cast m5"><${Knit} name="dancerJoe" color="#60A5FA" /><small>Joe</small></span>
+      </span>
+      <span class="ny-family ny-family-mid">
+        <span class="ny-disco"><${Knit} name="discoBall" color="#A78BFA" /></span>
+        <span class="ny-cast m8"><${Knit} name="dancerWaseem" color="#FB923C" /><small>Waseem</small></span>
+        <span class="ny-cast m9"><${Knit} name="dancerCarol" color="#C084FC" /><small>Carol</small></span>
+        <span class="ny-cast m10"><${Knit} name="dancerAndrew" color="#2DD4BF" /><small>Andrew</small></span>
+        <span class="ny-cast m11"><${Knit} name="dancerFady" color="#F87171" /><small>Fady</small></span>
+        <span class="ny-disco"><${Knit} name="discoBall" color="#FDE047" /></span>
+      </span>
+      <span class="ny-family">
+        <span class="ny-cast m12"><${Knit} name="dancerSamer" color="#38BDF8" /><small>Samer</small></span>
+        <span class="ny-cast m13"><${Knit} name="dancerAndrea" color="#E879F9" /><small>Andrea</small></span>
+        <span class="ny-cast m14"><${Knit} name="dancerSierrah" color="#4ADE80" /><small>Sierrah</small></span>
+        <span class="ny-cast m15"><${Knit} name="dancerSalome" color="#FB7185" /><small>Salome</small></span>
+        <span class="ny-cast m16"><${Knit} name="dancerSabine" color="#FDE047" /><small>Sabine</small></span>
+        <span class="ny-cast m17"><${Knit} name="dancerSteffi" color="#F9A8D4" /><small>Steffi Lisa</small></span>
+      </span>
     </div>`}
   </div>`;
 }
