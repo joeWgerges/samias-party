@@ -125,7 +125,7 @@ export const joes = {
     const ids = s.participants.filter((id) => this.players.has(id));
     const view = {
       ...base, featured: s.featured, featuredName: s.featuredName,
-      question: s.question, category: s.category, choices: s.choices,
+      questionId: s.questionId, question: s.question, category: s.category, choices: s.choices,
       playing: ids.includes(viewer), pick: s.phase === 'reveal' && s.skipped ? null : s.picks.get(viewer) ?? null,
       answered: ids.filter((id) => s.picks.has(id)).length, total: ids.length,
       paused: s.paused, remainingMs: s.remainingMs,

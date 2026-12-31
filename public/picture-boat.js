@@ -1,5 +1,6 @@
 import { html, useState, useEffect } from '/vendor/preact.js';
 import { BOAT_ART, BOAT_ANIMALS } from '/picture-boat-data.js';
+import { ui } from '/i18n-core.js';
 
 function Dots({ weight }) {
   return html`<span class="pg-boat-dots" role="img" aria-label=${`${weight} weight ${weight === 1 ? 'dot' : 'dots'}`}>${Array.from({ length: weight }, (_, i) => html`<i key=${i}></i>`)}</span>`;
@@ -81,8 +82,9 @@ export function BoatTV({ view }) {
 }
 
 export function BoatPhone({ view, send }) {
+  const u = ui();
   const s = view.scene, mine = s.mine;
-  if (!mine) return html`<div class="pg-boat-phone pg-boat-wait"><span class="pg-boat-wait-glyph" aria-hidden="true">🏖️</span><p>Next boat ⛵</p></div>`;
+  if (!mine) return html`<div class="pg-boat-phone pg-boat-wait"><span class="pg-boat-wait-glyph" aria-hidden="true">🏖️</span><p>${u ? u.pgBoatNext : 'Next boat ⛵'}</p></div>`;
   const choosing = ['choose', 'rescue'].includes(s.phase);
   const eligible = choosing && mine.eligible;
   const picked = mine.choice !== null;
@@ -101,13 +103,13 @@ export function BoatPhone({ view, send }) {
           <span class="pg-boat-arrow" aria-hidden="true">${side === 'left' ? '←' : '→'}</span><${Animal} animal=${mine.animal}/>${mine.choice === side && html`<span class="pg-boat-paddle-check" aria-hidden="true">✓</span>`}
         </button>`)}
       </div>` : html`<div class="pg-boat-ashore" aria-label="You stayed ashore this round">🏖️</div>`}
-      <p class="pg-boat-caption">${!eligible ? 'Catch the next boat!' : picked ? 'Locked in. Watch the TV!' : s.phase === 'rescue' ? 'Keep your side or switch' : 'Pick a side in secret'}</p>
+      <p class="pg-boat-caption">${!eligible ? (u ? u.pgBoatCatchNext : 'Catch the next boat!') : picked ? (u ? u.pgBoatLocked : 'Locked in. Watch the TV!') : s.phase === 'rescue' ? (u ? u.pgBoatKeepOrSwitch : 'Keep your side or switch') : (u ? u.pgBoatPickSecret : 'Pick a side in secret')}</p>
       ${s.phase === 'rescue' && html`<div class="pg-boat-current-side" aria-label=${`Your first choice was ${mine.initial}`}><span aria-hidden="true">${mine.initial === 'left' ? '←' : '→'} 🛟</span></div>`}
     ` : html`
       <${BoatArt} rows=${s.rows} balanced=${s.balanced} id="phone"/>
       <${Scale} left=${s.left} right=${s.right} balanced=${s.balanced}/>
       <div class="pg-boat-phone-result" role="status">${s.phase === 'roundEnd' ? earned ? '⭐ +100' : '💦' : s.balanced ? '⭐' : '🛟'}</div>
-      <p class="pg-boat-caption">${s.phase === 'roundEnd' ? earned ? 'Your animal is safe!' : ownRow ? 'Fresh boat next round' : 'Catch the next boat!' : s.balanced ? 'You did it together!' : 'Get ready for your rescue move'}</p>
+      <p class="pg-boat-caption">${s.phase === 'roundEnd' ? earned ? (u ? u.pgBoatSafe : 'Your animal is safe!') : ownRow ? (u ? u.pgBoatFreshNext : 'Fresh boat next round') : (u ? u.pgBoatCatchNext : 'Catch the next boat!') : s.balanced ? (u ? u.pgBoatTogether : 'You did it together!') : (u ? u.pgBoatGetReady : 'Get ready for your rescue move')}</p>
     `}
   </section>`;
 }

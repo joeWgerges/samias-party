@@ -99,6 +99,7 @@ if (existsSync(root('./public/vendor'))) {
 if (!files.has('/vendor/preact.js')) addFile('/vendor/preact.js', './node_modules/htm/preact/standalone.module.js');
 if (!files.has('/vendor/display.woff2')) addFile('/vendor/display.woff2', './node_modules/@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2');
 if (!files.has('/vendor/body.woff2')) addFile('/vendor/body.woff2', './node_modules/@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-normal.woff2');
+if (!files.has('/vendor/body-ext.woff2')) addFile('/vendor/body-ext.woff2', './node_modules/@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-ext-wght-normal.woff2');
 
 // ---- QR codes ----
 

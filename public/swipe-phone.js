@@ -1,10 +1,11 @@
 // Phone controllers for the two swiping games.
 import { html, useState, useEffect, useRef } from '/vendor/preact.js';
 import { knit } from '/knit.js';
-import { serverNow, Knit, useSeconds, ordinal } from '/shared.js';
+import { serverNow, Knit, useSeconds } from '/shared.js';
 import { live, Gain, steady } from '/arena-phone.js';
 import { flyPresents } from '/presents.js';
 import { ICE_MS, addCut, middleOf, newRun, power, powerFor } from '/flight.js';
+import { ui, tOrd, tPlace } from '/i18n.js';
 
 const buzz = (pattern) => navigator.vibrate?.(pattern);
 const placeOf = (scores, me) => 1 + Object.values(scores).filter((n) => n > (scores[me] ?? 0)).length;
@@ -16,7 +17,7 @@ function distance(p, a, b) {
   return Math.hypot(p.x - a.x - dx * along, p.y - a.y - dy * along);
 }
 
-const Standing = ({ points, place, right }) => html`<div class="standing"><strong>${points}</strong><span>${points ? ordinal(place) : ''}</span>${right !== null && html`<b>${right}s</b>`}</div>`;
+const Standing = ({ points, place, right }) => html`<div class="standing"><strong>${points}</strong><span>${points ? tOrd(place) : ''}</span>${right !== null && html`<b>${right}s</b>`}</div>`;
 
 /** Points and place, kept up to date between views. */
 function useScore(view) {
@@ -37,6 +38,7 @@ function useScore(view) {
 const SWIPE = 0.28; // px a ms. Slower than this is a finger resting on the glass, not a slice
 
 export function Slice({ view, send }) {
+  const u = ui();
   const s = view.scene;
   const root = useRef();
   const canvas = useRef();
@@ -76,7 +78,8 @@ export function Slice({ view, send }) {
         const { gain, chain } = addCut(run, item[5], to.stroke, t);
         send({ t: 'cut', i, s: to.stroke, at: Math.round(t) });
         const coal = item[5] === 'coal';
-        show.burst(i, Math.atan2(to.y - from.y, to.x - from.x), coal ? '-5' : chain >= 3 ? `${chain} in a row` : `+${gain}`, coal ? '#D8263C' : chain >= 3 ? '#1E4B3B' : '#8E1F2F');
+        const curU = ui();
+        show.burst(i, Math.atan2(to.y - from.y, to.x - from.x), coal ? '-5' : chain >= 3 ? (curU ? curU.sliceInARow(chain) : `${chain} in a row`) : `+${gain}`, coal ? '#D8263C' : chain >= 3 ? '#1E4B3B' : '#8E1F2F');
         buzz(coal ? [90, 40, 90] : 14);
         if (!coal) continue;
         iceUntil = performance.now() + ICE_MS;
@@ -94,16 +97,17 @@ export function Slice({ view, send }) {
     return () => { for (const [kind, fn] of on) el.removeEventListener(kind, fn); clearTimeout(thaw); setIce(false); show.stop(); };
   }, [s.phase, s.round]);
   return html`<main ref=${root} class=${`slicepad ${ice ? 'ice' : ''}`}>${s.phase === 'play' && html`<canvas ref=${canvas} key=${s.round}></canvas>`}
-    ${s.phase === 'countdown' ? html`<div class="swipe-note"><p class="kicker">Round ${s.round} of ${s.rounds}</p><h1>${s.round === 1 ? 'Slice the presents' : 'Faster this time'}</h1>
-        <ul class="worth"><li><img src=${knit('gift', '#C0392B')} alt="" />+1</li><li><img src=${knit('star', '#E8B23A')} alt="" />+3</li><li><img src=${knit('coal')} alt="" />-5</li></ul><p class="swipe-count">${seconds ? Math.min(3, seconds) : 'Go'}</p></div>`
-      : s.phase === 'roundend' ? html`<div class="swipe-note"><p class="kicker">Round ${s.round} of ${s.rounds}</p><h1>${points ? `${ordinal(place)} place` : 'Nothing yet'}</h1><p>${points} ${points === 1 ? 'point' : 'points'} so far.</p></div>`
-        : html`<${Standing} points=${points} place=${place} right=${seconds} />${ice && html`<div class="thaw"><h1>Coal</h1><p>Your blade is frozen</p></div>`}`}</main>`;
+    ${s.phase === 'countdown' ? html`<div class="swipe-note"><p class="kicker">${u ? u.roundOf(s.round, s.rounds) : `Round ${s.round} of ${s.rounds}`}</p><h1>${s.round === 1 ? (u ? u.sliceThePresents : 'Slice the presents') : (u ? u.sliceFaster : 'Faster this time')}</h1>
+        <ul class="worth"><li><img src=${knit('gift', '#C0392B')} alt="" />+1</li><li><img src=${knit('star', '#E8B23A')} alt="" />+3</li><li><img src=${knit('coal')} alt="" />-5</li></ul><p class="swipe-count">${seconds ? Math.min(3, seconds) : (u ? u.goWord : 'Go')}</p></div>`
+      : s.phase === 'roundend' ? html`<div class="swipe-note"><p class="kicker">${u ? u.roundOf(s.round, s.rounds) : `Round ${s.round} of ${s.rounds}`}</p><h1>${points ? tPlace(place) : (u ? u.nothingYet : 'Nothing yet')}</h1><p>${u ? u.pointsSoFar(points) : `${points} ${points === 1 ? 'point' : 'points'} so far.`}</p></div>`
+        : html`<${Standing} points=${points} place=${place} right=${seconds} />${ice && html`<div class="thaw"><h1>${u ? u.coalTitle : 'Coal'}</h1><p>${u ? u.bladeFrozen : 'Your blade is frozen'}</p></div>`}`}</main>`;
 }
 
 export function SliceResults({ view }) {
+  const u = ui();
   const mine = view.scene.ranking.find((r) => r.id === view.me.id);
-  return html`<main class="screen centre"><${Knit} name="sliced" color=${mine?.place === 1 ? '#E8B23A' : '#F7ECD6'} cls="hero" /><h1>${!mine ? 'Present Slice is over' : mine.score && mine.place === 1 ? 'Sharpest blade here' : `${ordinal(mine.place)} place`}</h1>
-    ${mine && html`<p>${mine.cuts} ${mine.cuts === 1 ? 'present' : 'presents'} sliced${mine.best >= 3 ? `, ${mine.best} in one swipe` : ''}${mine.coal ? `, ${mine.coal} ${mine.coal === 1 ? 'lump' : 'lumps'} of coal` : ''}.</p><p>${mine.score} game points</p><${Gain} points=${mine.points} />`}</main>`;
+  return html`<main class="screen centre"><${Knit} name="sliced" color=${mine?.place === 1 ? '#E8B23A' : '#F7ECD6'} cls="hero" /><h1>${!mine ? (u ? u.sliceOver : 'Present Slice is over') : mine.score && mine.place === 1 ? (u ? u.sliceSharpest : 'Sharpest blade here') : tPlace(mine.place)}</h1>
+    ${mine && html`<p>${u ? u.sliceStats(mine.cuts, mine.best, mine.coal) : `${mine.cuts} ${mine.cuts === 1 ? 'present' : 'presents'} sliced${mine.best >= 3 ? `, ${mine.best} in one swipe` : ''}${mine.coal ? `, ${mine.coal} ${mine.coal === 1 ? 'lump' : 'lumps'} of coal` : ''}.`}</p><p>${u ? u.gamePointsCount(mine.score) : `${mine.score} game points`}</p><${Gain} points=${mine.points} />`}</main>`;
 }
 
 // ---- Snowball Flick ----
@@ -128,6 +132,7 @@ function Lane({ lane, small = false }) {
 }
 
 export function Flick({ view, send }) {
+  const u = ui();
   const s = view.scene;
   const root = useRef();
   const ball = useRef();
@@ -140,9 +145,10 @@ export function Flick({ view, send }) {
     live.tell = (msg) => {
       setStanding(msg);
       if (msg.t === 'standing') return;
-      setWord(msg.kind === 'santa' ? { text: 'That was Santa', sub: '-3', cls: 'bad' }
-        : msg.kind ? { text: NAMES[msg.kind], sub: `+${msg.gain}`, cls: 'good' }
-          : { text: msg.power >= 0.93 ? 'Over the hills' : msg.power <= 0.1 ? 'Flick harder' : 'Missed', sub: '', cls: '' });
+      const curU = ui();
+      setWord(msg.kind === 'santa' ? { text: curU ? curU.flickThatWasSanta : 'That was Santa', sub: '-3', cls: 'bad' }
+        : msg.kind ? { text: curU?.flickTargets?.[msg.kind] ?? NAMES[msg.kind], sub: `+${msg.gain}`, cls: 'good' }
+          : { text: msg.power >= 0.93 ? (curU ? curU.flickOverHills : 'Over the hills') : msg.power <= 0.1 ? (curU ? curU.flickHarder : 'Flick harder') : (curU ? curU.flickMissed : 'Missed'), sub: '', cls: '' });
       buzz(msg.kind === 'santa' ? [90, 40, 90] : msg.kind ? 25 : 0);
     };
     return () => { live.tell = () => {}; };
@@ -186,7 +192,8 @@ export function Flick({ view, send }) {
       const ready = performance.now() >= readyAt;
       if (!speed || speed.up < 200 || speed.up < Math.abs(speed.across) * 0.35) {
         if (ready) put(0, 0, 'transform .3s cubic-bezier(.2, 1.3, .4, 1)');
-        if (path.length > 2) setWord({ text: speed && speed.up < 0 ? 'Flick up' : 'Flick it, then let go', sub: '', cls: '' });
+        const curU = ui();
+        if (path.length > 2) setWord({ text: speed && speed.up < 0 ? (curU ? curU.flickUp : 'Flick up') : (curU ? curU.flickThenLetGo : 'Flick it, then let go'), sub: '', cls: '' });
         return;
       }
       if (ready) go(speed, path.at(-1).x - x, path.at(-1).y - y); else saved = speed;
@@ -196,16 +203,17 @@ export function Flick({ view, send }) {
     for (const [kind, fn] of on) el.addEventListener(kind, fn);
     return () => { for (const [kind, fn] of on) el.removeEventListener(kind, fn); clearTimeout(reload); };
   }, [s.phase, s.round]);
-  if (s.phase === 'countdown') return html`<main ref=${root} class="flickpad"><div class="swipe-note"><p class="kicker">Round ${s.round} of ${s.rounds}</p>${s.lane ? html`<${Lane} lane=${s.lane} />` : html`<${Knit} name=${view.me.motif} color="#F7ECD6" cls="hero" />`}<h1>${s.lane ? 'Flick from this symbol' : s.round === 1 ? 'Find this on the TV' : 'You moved. Find yourself'}</h1><p>Flick toward a target. Harder goes farther.</p><p class="swipe-count">${seconds ? Math.min(3, seconds) : 'Go'}</p></div></main>`;
-  if (s.phase === 'roundend') return html`<main ref=${root} class="flickpad"><div class="swipe-note"><p class="kicker">Round ${s.round} of ${s.rounds}</p><h1>${points ? `${ordinal(place)} place` : 'Nothing yet'}</h1><p>${points} ${points === 1 ? 'point' : 'points'} so far.</p></div></main>`;
+  if (s.phase === 'countdown') return html`<main ref=${root} class="flickpad"><div class="swipe-note"><p class="kicker">${u ? u.roundOf(s.round, s.rounds) : `Round ${s.round} of ${s.rounds}`}</p>${s.lane ? html`<${Lane} lane=${s.lane} />` : html`<${Knit} name=${view.me.motif} color="#F7ECD6" cls="hero" />`}<h1>${s.lane ? (u ? u.flickFromSymbol : 'Flick from this symbol') : s.round === 1 ? (u ? u.snowFindTV : 'Find this on the TV') : (u ? u.flickMovedFind : 'You moved. Find yourself')}</h1><p>${u ? u.flickTowardTarget : 'Flick toward a target. Harder goes farther.'}</p><p class="swipe-count">${seconds ? Math.min(3, seconds) : (u ? u.goWord : 'Go')}</p></div></main>`;
+  if (s.phase === 'roundend') return html`<main ref=${root} class="flickpad"><div class="swipe-note"><p class="kicker">${u ? u.roundOf(s.round, s.rounds) : `Round ${s.round} of ${s.rounds}`}</p><h1>${points ? tPlace(place) : (u ? u.nothingYet : 'Nothing yet')}</h1><p>${u ? u.pointsSoFar(points) : `${points} ${points === 1 ? 'point' : 'points'} so far.`}</p></div></main>`;
   return html`<main ref=${root} class="flickpad"><${Standing} points=${points} place=${place} right=${seconds} />
-    <${Lane} lane=${s.lane} small=${true} /><div class=${`landed ${word?.cls ?? ''}`}><h1>${word?.text ?? 'Flick up'}</h1><p>${word?.sub ?? ''}</p></div>
+    <${Lane} lane=${s.lane} small=${true} /><div class=${`landed ${word?.cls ?? ''}`}><h1>${word?.text ?? (u ? u.flickUp : 'Flick up')}</h1><p>${word?.sub ?? ''}</p></div>
     <div class="gauge" aria-hidden="true">${MARKS.map(([kind, color, row]) => html`<img src=${knit(kind, color)} alt="" style=${`bottom:${powerFor(middleOf(row)) * 100}%`} />`)}${mark !== null && html`<i style=${`bottom:${mark * 100}%`}></i>`}</div>
-    <div class="snowball" ref=${ball}></div><p class="tip">${mark === null ? 'Harder goes farther' : 'The arrow shows your last flick'}</p></main>`;
+    <div class="snowball" ref=${ball}></div><p class="tip">${mark === null ? (u ? u.flickHarderFarther : 'Harder goes farther') : (u ? u.flickArrowLast : 'The arrow shows your last flick')}</p></main>`;
 }
 
 export function FlickResults({ view }) {
+  const u = ui();
   const mine = view.scene.ranking.find((r) => r.id === view.me.id);
-  return html`<main class="screen centre"><${Knit} name="flicked" color=${mine?.place === 1 ? '#E8B23A' : '#F7ECD6'} cls="hero" /><h1>${!mine ? 'Snowball Flick is over' : mine.score && mine.place === 1 ? 'Best arm in the room' : `${ordinal(mine.place)} place`}</h1>
-    ${mine && html`<p>${mine.hits} ${mine.hits === 1 ? 'hit' : 'hits'} from ${mine.throws} ${mine.throws === 1 ? 'throw' : 'throws'}${mine.santa ? `, and you hit Santa ${mine.santa === 1 ? 'once' : `${mine.santa} times`}` : ''}.</p><p>${mine.score} game points</p><${Gain} points=${mine.points} />`}</main>`;
+  return html`<main class="screen centre"><${Knit} name="flicked" color=${mine?.place === 1 ? '#E8B23A' : '#F7ECD6'} cls="hero" /><h1>${!mine ? (u ? u.flickOver : 'Snowball Flick is over') : mine.score && mine.place === 1 ? (u ? u.flickBestArm : 'Best arm in the room') : tPlace(mine.place)}</h1>
+    ${mine && html`<p>${u ? u.flickStats(mine.hits, mine.throws, mine.santa) : `${mine.hits} ${mine.hits === 1 ? 'hit' : 'hits'} from ${mine.throws} ${mine.throws === 1 ? 'throw' : 'throws'}${mine.santa ? `, and you hit Santa ${mine.santa === 1 ? 'once' : `${mine.santa} times`}` : ''}.`}</p><p>${u ? u.gamePointsCount(mine.score) : `${mine.score} game points`}</p><${Gain} points=${mine.points} />`}</main>`;
 }

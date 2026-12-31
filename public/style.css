@@ -1,5 +1,6 @@
-@font-face { font-family: Display; src: url(/vendor/display.woff2) format('woff2'); font-display: swap; }
-@font-face { font-family: Body; src: url(/vendor/body.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Display; src: url(/vendor/display.woff2) format('woff2'); font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: Body; src: url(/vendor/body-ext.woff2) format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: Body; src: url(/vendor/body.woff2) format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 :root {
   --wool: #8E1F2F; --wool-deep: #5E121F; --cream: #F7ECD6; --cream-dim: #E9D9BA; --pine: #1E4B3B; --gold: #E8B23A; --ink: #2A1518; --ink-soft: #6B4A48; --ice: #CFE6F0;
   color-scheme: light;
@@ -778,3 +779,28 @@ a.primary, a.secondary, a.quiet { display: inline-flex; align-items: center; jus
   .ny-garland-drop, .ny-garland-bulb, .ny-orb, .ny-twinkle, .ny-banner, .ny-bulb, .ny-text, .ny-popper, .ny-spark, .ny-floor-light, .ny-cast .knit, .ny-disco .knit, .home-icons .knit { animation: none !important; }
   .ny-text { color: var(--gold); background: none; }
 }
+
+/* Mobile-only language picker & RTL / localized typography */
+.phone .lang-picker { display: grid; gap: .45em; }
+.phone .lang-label { font-family: Display, Body, system-ui, sans-serif; font-size: 1.05em; font-weight: 700; }
+.phone .lang-pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4em; direction: ltr; }
+.phone .lang-pill { background: #fff; color: var(--ink); border: 2px solid #c9ae84; border-radius: 10px; padding: .55em .25em; font: 700 .9em/1.15 Body, system-ui, sans-serif; text-align: center; min-height: 2.75em; }
+.phone .lang-pill.active { background: var(--pine); color: var(--cream); border-color: var(--pine); box-shadow: 0 2px 0 #112d23; }
+.phone .lang-float { position: fixed; top: calc(.2em + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 8; display: flex; flex-direction: column; align-items: center; gap: .35em; }
+.phone .lang-toggle { background: #2A1518cc; backdrop-filter: blur(4px); color: var(--cream); border: 1px solid #ffffff38; border-radius: 99px; padding: .2em .7em; font: 700 .74em/1.2 Body, system-ui, sans-serif; box-shadow: 0 2px 6px #0004; }
+.phone .lang-menu { display: flex; gap: .35em; background: var(--ink); border: 2px solid var(--gold); border-radius: 12px; padding: .35em; box-shadow: 0 6px 18px #0007; }
+.phone .lang-menu button { color: var(--cream); border-radius: 8px; padding: .45em .65em; font: 700 .85em/1.2 Body, system-ui, sans-serif; white-space: nowrap; }
+.phone .lang-menu button.active { background: var(--gold); color: var(--ink); }
+.phone .wordle-meaning { font-size: 1.05em; font-weight: 700; color: var(--gold); }
+
+/* Polish & Egyptian Arabic use clean bold font stack where Bowlby One lacks glyphs */
+html:lang(pl) .phone :is(h1, h2, strong, label, .primary, .secondary, .gain, .lang-label) { font-family: Body, system-ui, -apple-system, sans-serif; font-weight: 700; }
+html:lang(ar-EG) .phone { font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; line-height: 1.45; }
+html:lang(ar-EG) .phone :is(h1, h2, strong, label, .primary, .secondary, .quiet, .gain, .lang-label, .pads button, .beat span) { font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; font-weight: 800; line-height: 1.25; }
+
+/* RTL alignment for Egyptian Arabic on phones only (physical touch pads, room codes & English Wordle stay LTR) */
+html[dir="rtl"] .phone :is(.join-form .patch, .stack, .game, .choices button, .mode-picker button, .joes-answer, .joes-phone-top .kicker, .gift-phone header, .gift-phone header .kicker, .gift-options button, .gift-finish li, .whisper-phone header .kicker, .whisper-suggestions button, .whisper-vote-list button, .whisper-points-breakdown, .rescue-phone header .kicker, .rescue-main-control, .clue-phone .kicker, .clue-choice, .act .kicker) { text-align: right; }
+html[dir="rtl"] .phone :is(.joes-check, .clue-list small, .rescue-main-control > b, .ballot button small) { margin-left: 0; margin-right: auto; }
+html[dir="rtl"] .phone .joes-bonus { margin-left: 0; margin-right: .7em; }
+html[dir="rtl"] .phone .read-question span { margin-right: 0; margin-left: .35em; }
+html[dir="rtl"] .phone :is(.pads, .wordle .board, .wordle .keys, .tiles, .meter, .ropebar, .code-input, .pg-boat-choices, .pg-boat-scale) { direction: ltr; }

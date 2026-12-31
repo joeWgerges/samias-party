@@ -2,6 +2,7 @@ import { html, useEffect, useRef, useState } from '/vendor/preact.js';
 import { Person, byId, serverNow } from '/shared.js';
 import { playCue, stopCues, unlockCues, cuesReady } from '/picture-audio.js';
 import { ECHO_NOTES, echoFrame } from '/picture-echo-data.js';
+import { ui } from '/i18n-core.js';
 
 // Components remount between rounds. Keep the person's sound choice for
 // this tab so a new leader never switches their sound back on.
@@ -87,6 +88,7 @@ function Leader({ view }) {
 }
 
 function RoundResult({ view, phone = false }) {
+  const u = phone ? ui() : null;
   const s = view.scene;
   const isLeader = view.me?.id === s.leader;
   const points = s.gains?.[view.me?.id] ?? 0;
@@ -94,7 +96,7 @@ function RoundResult({ view, phone = false }) {
   const crowd = (s.resultRows?.length ?? 0) > 24;
   return html`<div class=${`pg-echo-result ${phone ? 'pg-echo-result-phone' : ''}`} data-echo-result>
     <div class="pg-echo-result-mark" aria-hidden="true">${s.skipped ? '💤' : s.perfect ? '🌟' : '🎶'}</div>
-    <p class="pg-echo-caption">${s.skipped ? 'A new leader next!' : s.perfect ? 'Perfect family echo!' : 'Here’s the tune!'}</p>
+    <p class="pg-echo-caption">${s.skipped ? (u ? u.pgEchoNewLeader : 'A new leader next!') : s.perfect ? (u ? u.pgEchoPerfect : 'Perfect family echo!') : (u ? u.pgEchoHeresTune : 'Here’s the tune!')}</p>
     ${!s.skipped && html`<${Slots} length=${s.length} pattern=${s.pattern} compact=${phone} />`}
     ${phone && !s.skipped && html`<div class="pg-echo-your-result">
       ${isLeader ? html`<span aria-label="You led the tune">🌟</span>` : html`<${Slots} length=${s.length} pattern=${s.grade?.answer ?? []} matches=${s.grade?.matches} compact />`}
@@ -139,6 +141,7 @@ export function EchoTV({ view, sound }) {
 }
 
 export function EchoPhone({ view, send }) {
+  const u = ui();
   const s = view.scene;
   const [audible, setAudible] = useState(echoPhoneSound && cuesReady());
   const frame = usePlayback(s, audible);
@@ -160,7 +163,7 @@ export function EchoPhone({ view, send }) {
   if (s.phase === 'roundEnd') return html`<div class="pg-echo pg-echo-phone"><${RoundResult} view=${view} phone /></div>`;
   return html`<section class=${`pg-echo pg-echo-phone pg-echo-phase-${s.phase}`} data-echo-phase=${s.phase}>
     <div class="pg-echo-top"><${Leader} view=${view} /><${SoundButton} enabled=${audible} onToggle=${toggleSound} /></div>
-    <p class="pg-echo-caption">${s.phase === 'listen' ? 'Watch and listen…' : active ? leader ? 'Your turn to make a tune!' : 'Tap the same order!' : s.submitted ? 'Echo sent!' : leader && s.phase === 'copy' ? 'Your family is echoing!' : 'Watch the leader!'}</p>
+    <p class="pg-echo-caption">${s.phase === 'listen' ? (u ? u.pgEchoWatchListen : 'Watch and listen…') : active ? leader ? (u ? u.pgEchoMakeTune : 'Your turn to make a tune!') : (u ? u.pgEchoTapOrder : 'Tap the same order!') : s.submitted ? (u ? u.pgEchoSent : 'Echo sent!') : leader && s.phase === 'copy' ? (u ? u.pgEchoFamilyEchoing : 'Your family is echoing!') : (u ? u.pgEchoWatchLeader : 'Watch the leader!')}</p>
     ${s.phase === 'listen' ? html`<div class="pg-echo-phone-listen"><${Keys} active=${frame.active >= 0 ? s.pattern[frame.active] : -1} /><${Slots} length=${s.length} pattern=${s.pattern.map((value,i)=>frame.pass > 0 || frame.beat >= i ? value : undefined)} active=${frame.active} compact /></div>`
       : active ? html`<div class="pg-echo-input"><${Slots} length=${s.length} pattern=${draft} compact /><${Keys} onNote=${note} disabled=${s.paused || draft.length >= s.length} />
         <div class="pg-echo-actions"><button type="button" aria-label="Undo last beat" data-echo-undo disabled=${!draft.length || s.paused} onClick=${() => send({action:'undo'})}>↶</button>

@@ -7,6 +7,7 @@ mkdirSync(root('public/vendor'), { recursive: true });
 copyFileSync(root('node_modules/htm/preact/standalone.module.js'), root('public/vendor/preact.js'));
 copyFileSync(root('node_modules/@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2'), root('public/vendor/display.woff2'));
 copyFileSync(root('node_modules/@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-normal.woff2'), root('public/vendor/body.woff2'));
+copyFileSync(root('node_modules/@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-ext-wght-normal.woff2'), root('public/vendor/body-ext.woff2'));
 
 const serverUrl = (process.env.PARTY_SERVER_URL || '').trim().replace(/\/+$/, '');
 writeFileSync(

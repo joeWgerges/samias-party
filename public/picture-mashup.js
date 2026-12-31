@@ -1,6 +1,7 @@
 import { html, useEffect, useRef, useState } from '/vendor/preact.js';
 import { playCue, stopCues, unlockCues, cuesReady } from '/picture-audio.js';
 import { MASHUP_CUES, mashupItem } from '/picture-mashup-data.js';
+import { ui } from '/i18n-core.js';
 
 // A gesture always offers a local replay, including on an iPhone whose browser
 // blocked the TV's first automatic sound. Each TV has its own audio permission.
@@ -57,7 +58,7 @@ function CuePlayer({ cues, round, phase, paused = false, auto = false, compact =
     <button class="pg-mashup-replay" data-mashup-replay aria-label="Play both sounds" disabled=${paused || busy} onClick=${play}>
       <span aria-hidden="true">${busy ? '♫' : '▶'}</span><span class="pg-mashup-sound-waves" aria-hidden="true">◖◖</span>
     </button>
-    ${blocked && html`<p class="pg-mashup-audio-help" role="status">🔊 Tap ▶ to hear the sounds</p>`}
+    ${blocked && html`<p class="pg-mashup-audio-help" role="status">${compact && ui() ? ui().pgMashupTapPlay : '🔊 Tap ▶ to hear the sounds'}</p>`}
   </div>`;
 }
 
