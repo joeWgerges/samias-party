@@ -11,7 +11,7 @@ import { CluePhone, ReadQuestion } from '/bible.js';
 import { JoesPhone } from '/joes.js';
 import { INKS, INK_NAMES, SIZES, SHEET, PAPER, inkStroke } from '/ink.js';
 import { MODES, findMode } from '/modes.js';
-import { BRAND_TITLE, Slogan, PartyLights, apiUrl, roomFromLocation, normalizeRoom, connect, syncClock, useSeconds, Timer, Knit, Person, RULES, Tiles, clock, Art, keepFresh } from '/shared.js';
+import { BRAND_TITLE, Slogan, PartyLights, fetchApi, roomFromLocation, normalizeRoom, connect, syncClock, useSeconds, Timer, Knit, Person, RULES, Tiles, clock, Art, keepFresh } from '/shared.js';
 import {
   useLang, LangPicker, LangSwitch, ui, tOrd, tPlace, tList, tRule, tMode, tControl,
   tTeamName, tAwardTitle, tServerError, tServerNotice, tContent, tWordleMeaning,
@@ -95,7 +95,7 @@ function Join({ roomCode, error, onEnterRoom }) {
       setLocalError('');
       setChecking(true);
       try {
-        const res = await fetch(apiUrl(`/api/rooms/${clean}`));
+        const res = await fetchApi(`/api/rooms/${clean}`);
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.exists) throw new Error(data.error || 'Room not found.');
         history.replaceState(null, '', `/join/${clean}`);

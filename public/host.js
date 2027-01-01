@@ -3,7 +3,7 @@ import { unlockCues } from '/picture-audio.js';
 import { pictureScene, PictureScreen } from '/picture-games.js';
 import { html, render, useState, useEffect, useRef } from '/vendor/preact.js';
 import { dressPage, knit, knitCanvas } from '/knit.js';
-import { BRAND_TITLE, Slogan, PartyLights, apiUrl, roomFromLocation, savedHost, rememberHost, forgetHost, connect, syncClock, useSeconds, useTVPage, Timer, Knit, Person, Steps, ModePicker, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
+import { BRAND_TITLE, Slogan, PartyLights, fetchApi, roomFromLocation, savedHost, rememberHost, forgetHost, connect, syncClock, useSeconds, useTVPage, Timer, Knit, Person, Steps, ModePicker, RULES, byId, list, resultLines, Tiles, clock, ordinal, Art, keepFresh } from '/shared.js';
 import { live, Snow, SnowResults, Duel, DuelResults, Tug, TugResults } from '/arena-tv.js';
 import { Slice, SliceResults, Flick, FlickResults } from '/swipe-tv.js';
 import { PresentTV } from '/present-tv.js';
@@ -417,24 +417,40 @@ function App() {
   const [view, setView] = useState(null);
   const [online, setOnline] = useState(true);
   const [status, setStatus] = useState('loading'); // loading | ready | moved | denied | notfound | error
+  const [waking, setWaking] = useState(false);
   const [errMsg, setErrMsg] = useState('');
   const [roomCode, setRoomCode] = useState(() => roomFromLocation());
   const [sound, setSound] = useState(false);
   const latest = useRef();
+  const createReq = useRef(null);
   latest.current = view;
 
   async function startFreshRoom() {
+    createReq.current?.abort();
+    const ctrl = new AbortController();
+    createReq.current = ctrl;
     setStatus('loading');
+    setWaking(false);
     setErrMsg('');
     try {
-      const res = await fetch(apiUrl('/api/rooms'), { method: 'POST' });
+      const res = await fetchApi('/api/rooms', {
+        method: 'POST',
+        signal: ctrl.signal,
+        onSlow: () => { if (createReq.current === ctrl) setWaking(true); },
+      });
       const data = await res.json().catch(() => ({}));
+      if (createReq.current !== ctrl) return;
       if (!res.ok || !data.code) throw new Error(data.error || 'Could not create a room.');
       try { sessionStorage.setItem(`samia-host:${data.code}`, data.hostKey); } catch { /* private window */ }
+      createReq.current = null;
+      setWaking(false);
       history.replaceState(null, '', `/host/${data.code}`);
       setRoomCode(data.code);
       connectHost(data.code, data.hostKey);
     } catch (err) {
+      if (createReq.current !== ctrl || err?.name === 'AbortError') return;
+      createReq.current = null;
+      setWaking(false);
       setErrMsg(err.message || 'Could not connect to the game server.');
       setStatus('error');
     }
@@ -511,6 +527,8 @@ function App() {
       removeEventListener('pointerdown', unlock);
       removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', keepTVAwake);
+      createReq.current?.abort();
+      createReq.current = null;
       net?.stop();
       setTVActive(false);
     };
@@ -548,7 +566,10 @@ function App() {
       <button class="primary" onClick=${startFreshRoom}>Try Again</button>
     </div>
   </main>`;
-  if (!view) return html`<main class="loading"><h1>${BRAND_TITLE}</h1></main>`;
+  if (!view) return html`<main class="loading">
+    <h1>${BRAND_TITLE}</h1>
+    ${waking && html`<p>Waking up the party server… this can take up to a minute the first time.</p>`}
+  </main>`;
   return html`<div class=${`stage on-${view.scene.type}`}>
     <${Screen} view=${view} sound=${sound} key=${view.scene.type + (view.scene.phase === 'results')} />
     <${Controls} view=${view} />

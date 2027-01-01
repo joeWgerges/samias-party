@@ -1,7 +1,7 @@
 import { MAX_TVS, MAX_PLAYERS } from '/room-limits.js';
-import { html, render, useState, useEffect } from '/vendor/preact.js';
+import { html, render, useState, useEffect, useRef } from '/vendor/preact.js';
 import { dressPage } from '/knit.js';
-import { BRAND_TITLE, Slogan, PartyLights, RULES, Knit, apiUrl, normalizeRoom, savedHost, forgetHost } from '/shared.js';
+import { BRAND_TITLE, Slogan, PartyLights, RULES, Knit, apiUrl, fetchApi, normalizeRoom, savedHost, forgetHost } from '/shared.js';
 
 dressPage();
 
@@ -11,23 +11,76 @@ function Home() {
   const [code, setCode] = useState('');
   const [joining, setJoining] = useState(false);
   const [hosting, setHosting] = useState(false);
+  const [waking, setWaking] = useState(false);
   const [error, setError] = useState('');
   const [resume, setResume] = useState(null);
+  const hostReq = useRef(null);
+  const joinReq = useRef(null);
 
   useEffect(() => {
     let active = true;
-    const previous = savedHost();
-    // A verified TV can recover a room even if the free cache was restarted.
-    if (previous?.backup) { setResume(previous); return; }
-    if (previous) fetch(apiUrl(`/api/rooms/${previous.code}`))
-      .then(async (res) => {
-        const data = await res.json().catch(() => ({}));
-        if (!active) return;
-        if (res.ok && data.exists) setResume(previous);
-        else if (res.status === 404) forgetHost(previous.code);
-      }).catch(() => {});
-    return () => { active = false; };
+    const warmServer = () => fetch(apiUrl('/health'), { cache: 'no-store' }).catch(() => {});
+    const checkResume = (warmIfUnchecked) => {
+      const previous = savedHost();
+      // A verified TV can recover a room even if the free cache was restarted.
+      if (previous?.backup) {
+        setResume(previous);
+        if (warmIfUnchecked) warmServer();
+        return;
+      }
+      if (previous) {
+        fetch(apiUrl(`/api/rooms/${previous.code}`), { cache: 'no-store' })
+          .then(async (res) => {
+            const data = await res.json().catch(() => ({}));
+            if (!active) return;
+            if (res.ok && data.exists) setResume(previous);
+            else if (res.status === 404) { forgetHost(previous.code); setResume(null); }
+          }).catch(() => {});
+        return;
+      }
+      setResume(null);
+      if (warmIfUnchecked) warmServer();
+    };
+
+    const resetPending = () => {
+      const activeHost = hostReq.current;
+      hostReq.current = null;
+      activeHost?.abort();
+      const activeJoin = joinReq.current;
+      joinReq.current = null;
+      activeJoin?.abort();
+      setHosting(false);
+      setJoining(false);
+      setWaking(false);
+    };
+
+    const onPageShow = (e) => {
+      // Returning via browser Back/Forward cache can preserve stale "Setting up your room…" state.
+      resetPending();
+      if (e.persisted) {
+        setError('');
+        checkResume(true);
+      }
+    };
+
+    checkResume(true);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('pagehide', resetPending);
+    return () => {
+      active = false;
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('pagehide', resetPending);
+      resetPending();
+    };
   }, []);
+
+  function cancelHost() {
+    const ctrl = hostReq.current;
+    hostReq.current = null;
+    ctrl?.abort();
+    setHosting(false);
+    setWaking(false);
+  }
 
   function resumeParty() {
     const previous = savedHost(resume?.code);
@@ -38,32 +91,51 @@ function Home() {
 
   async function hostParty() {
     if (hosting) return;
+    const ctrl = new AbortController();
+    hostReq.current = ctrl;
     setError('');
     setHosting(true);
+    setWaking(false);
     try {
-      const res = await fetch(apiUrl('/api/rooms'), { method: 'POST' });
+      const res = await fetchApi('/api/rooms', {
+        method: 'POST',
+        signal: ctrl.signal,
+        onSlow: () => { if (hostReq.current === ctrl) setWaking(true); },
+      });
       const data = await res.json().catch(() => ({}));
+      if (hostReq.current !== ctrl) return;
       if (!res.ok || !data.code) throw new Error(data.error || 'Could not start a party right now.');
       try { sessionStorage.setItem(`samia-host:${data.code}`, data.hostKey); } catch { /* private window */ }
+      hostReq.current = null;
       location.href = `/host/${data.code}`;
     } catch (err) {
+      if (hostReq.current !== ctrl || err?.name === 'AbortError') return;
+      hostReq.current = null;
       setError(err.message || 'Could not connect to the game server.');
       setHosting(false);
+      setWaking(false);
     }
   }
 
   async function joinParty(e) {
     e.preventDefault();
+    if (joining) return;
     const clean = normalizeRoom(code);
     if (clean.length !== 4) return setError('Type the 4-letter room code shown on the TV.');
+    const ctrl = new AbortController();
+    joinReq.current = ctrl;
     setError('');
     setJoining(true);
     try {
-      const res = await fetch(apiUrl(`/api/rooms/${clean}`));
+      const res = await fetchApi(`/api/rooms/${clean}`, { signal: ctrl.signal });
       const data = await res.json().catch(() => ({}));
+      if (joinReq.current !== ctrl) return;
       if (!res.ok || !data.exists) throw new Error(data.error || 'Room not found. Check the 4-letter code on the TV.');
+      joinReq.current = null;
       location.href = `/join/${clean}`;
     } catch (err) {
+      if (joinReq.current !== ctrl || err?.name === 'AbortError') return;
+      joinReq.current = null;
       setError(err.message || 'Could not find that room.');
       setJoining(false);
     }
@@ -98,10 +170,14 @@ function Home() {
               <p>Start one room on the main TV or laptop. Share its four letters with everyone.</p>
             </div>
           </div>
-          <button class="primary" disabled=${hosting} onClick=${hostParty}>
-            ${hosting ? 'Setting up your room…' : 'Start Big Screen'}
+          <button type="button" class="primary" disabled=${hosting} onClick=${hostParty}>
+            ${hosting ? (waking ? 'Waking up the party server…' : 'Setting up your room…') : 'Start Big Screen'}
           </button>
-          ${resume && html`<button class="secondary resume-party" onClick=${resumeParty}>Resume Party ${resume.code}</button>`}
+          ${hosting && waking && html`<p class="home-wait" role="status">
+            <span>This can take up to a minute when the server wakes up.</span>
+            <button type="button" class="link-btn" onClick=${cancelHost}>Cancel</button>
+          </p>`}
+          ${resume && html`<button type="button" class="secondary resume-party" onClick=${resumeParty}>Resume Party ${resume.code}</button>`}
         </div>
 
         <form class="patch home-card" onSubmit=${joinParty}>

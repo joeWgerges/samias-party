@@ -89,6 +89,77 @@ export function apiUrl(path) {
   return `${apiBase()}${path}`;
 }
 
+const TRANSIENT_HTTP = new Set([502, 503, 504]);
+
+/**
+ * Fetch a room-server endpoint with bounded timeout and retry for cold starts
+ * (e.g. Render Free waking up after idle) so buttons never get stuck forever.
+ */
+export async function fetchApi(path, {
+  method = 'GET',
+  timeoutMs = 35_000,
+  totalMs = 70_000,
+  retryDelayMs = 2_000,
+  slowMs = 3_500,
+  signal,
+  onSlow,
+} = {}) {
+  const abortedError = () => Object.assign(new Error('Cancelled'), { name: 'AbortError' });
+  const deadline = Date.now() + totalMs;
+  const slowTimer = onSlow && slowMs > 0 ? setTimeout(() => { if (!signal?.aborted) onSlow(); }, slowMs) : null;
+  const wait = (ms) => new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(abortedError());
+    const id = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(id);
+      reject(abortedError());
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    let lastErr;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (signal?.aborted) throw abortedError();
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      const attemptCtrl = new AbortController();
+      const onOuterAbort = () => attemptCtrl.abort();
+      signal?.addEventListener('abort', onOuterAbort, { once: true });
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        attemptCtrl.abort();
+      }, Math.min(timeoutMs, remaining));
+      try {
+        const res = await fetch(apiUrl(path), {
+          method,
+          cache: 'no-store',
+          signal: attemptCtrl.signal,
+        });
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onOuterAbort);
+        if (!TRANSIENT_HTTP.has(res.status) || attempt === 2 || deadline - Date.now() <= retryDelayMs) return res;
+        lastErr = new Error('The party server is waking up. Please try again in a moment.');
+      } catch {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onOuterAbort);
+        if (signal?.aborted) throw abortedError();
+        lastErr = timedOut
+          ? new Error('The party server took too long to respond. Please try again.')
+          : new Error('Could not reach the party server. Please try again.');
+        if (attempt === 2 || deadline - Date.now() <= retryDelayMs) throw lastErr;
+      }
+      await wait(retryDelayMs);
+    }
+    throw lastErr || new Error('The party server took too long to respond. Please try again.');
+  } finally {
+    if (slowTimer) clearTimeout(slowTimer);
+  }
+}
+
 export function wsBase() {
   const base = apiBase();
   if (base) return base.replace(/^http/i, 'ws');

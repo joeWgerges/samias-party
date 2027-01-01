@@ -552,12 +552,27 @@ const server = createServer(function route(req, res) {
     return res.writeHead(400).end('Bad request');
   }
 
+  if (req.method === 'OPTIONS' && !pathname.startsWith('/api/dashboard/')) {
+    res.writeHead(204, corsHeaders(req));
+    return res.end();
+  }
   if (startup && (pathname.startsWith('/api/') || pathname.startsWith('/art/'))) {
     void readyForRooms().then(() => {
       if (!res.destroyed) route(req, res);
     }).catch(() => {
-      if (!res.headersSent) res.writeHead(503, { 'cache-control': 'no-store', 'retry-after': '5' });
-      res.end();
+      if (!res.headersSent) {
+        if (pathname.startsWith('/api/dashboard/')) {
+          res.writeHead(503, { 'cache-control': 'private, no-store', 'retry-after': '5' });
+        } else {
+          res.writeHead(503, {
+            'content-type': 'application/json; charset=utf-8',
+            'cache-control': 'no-store',
+            'retry-after': '5',
+            ...corsHeaders(req),
+          });
+        }
+      }
+      res.end(pathname.startsWith('/api/dashboard/') ? undefined : JSON.stringify({ error: 'The party server is starting up. Please try again in a moment.' }));
     });
     return;
   }
@@ -568,10 +583,6 @@ const server = createServer(function route(req, res) {
       res.end();
     });
     return;
-  }
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204, corsHeaders(req));
-    return res.end();
   }
 
   if (pathname === '/health') {
